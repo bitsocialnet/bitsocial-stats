@@ -47,7 +47,8 @@ services:
       - "127.0.0.1:3301:3000"
     volumes:
       - stats-monitor-history:/app/stats/monitor/history
-      # The monitor writes the 5chan boards snapshot here; the web service serves it.
+      # The monitor writes the 5chan boards and Seedit communities snapshots here; the web service
+      # serves them.
       - stats-monitor-exports:/app/stats/monitor/exports
     healthcheck:
       test:

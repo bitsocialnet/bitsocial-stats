@@ -16,6 +16,7 @@ import config from "./config.js";
 import monitorState from "./lib/monitor-state.js";
 import { monitorCommunitiesIpns } from "./lib/community-ipns.js";
 import { createFiveChanBoards } from "./lib/five-chan-boards.js";
+import { createSeeditCommunities } from "./lib/seedit-communities.js";
 import { monitorCommunitiesPubsub } from "./lib/community-pubsub.js";
 import { monitorIpfsGateways } from "./lib/ipfs-gateway.js";
 import { monitorPubsubProviders } from "./lib/pubsub-provider.js";
@@ -53,6 +54,7 @@ const pkcSeedersIntervalMs = 1000 * 60 * 10;
 const kuboRpcProxyIntervalMs = 1000 * 60;
 const browserReachabilityIntervalMs = 1000 * 60 * 5;
 const fiveChanBoardsIntervalMs = 1000 * 60;
+const seeditCommunitiesIntervalMs = 1000 * 60;
 const monitoringNameAliases = {
   previewers: "pkcPreviewers",
   seeders: "pkcSeeders",
@@ -136,17 +138,22 @@ const isMonitoringOnly = (name) => {
   );
 };
 
-// fetch communities ipns every 10min, and write the 5chan boards snapshot from what it fetched
-// every 1min
+// fetch communities ipns every 10min, and write the 5chan boards and Seedit communities snapshots
+// from what it fetched every 1min
 if (isMonitoring("communitiesIpns")) {
   const fiveChanBoards = createFiveChanBoards({
     filePath: config.fiveChanBoardsPath,
     log: console.log,
   });
-  await fiveChanBoards.load();
-  monitorCommunitiesIpns({ fiveChanBoards }).catch((e) => console.log(e.message));
+  const seeditCommunities = createSeeditCommunities({
+    filePath: config.seeditCommunitiesPath,
+    log: console.log,
+  });
+  await Promise.all([fiveChanBoards.load(), seeditCommunities.load()]);
+  const recorders = { fiveChanBoards, seeditCommunities };
+  monitorCommunitiesIpns(recorders).catch((e) => console.log(e.message));
   setInterval(
-    () => monitorCommunitiesIpns({ fiveChanBoards }).catch((e) => console.log(e.message)),
+    () => monitorCommunitiesIpns(recorders).catch((e) => console.log(e.message)),
     communitiesIpnsIntervalMs,
   );
   setInterval(
@@ -155,6 +162,13 @@ if (isMonitoring("communitiesIpns")) {
         .write(monitorState.communitiesMonitoring)
         .catch((e) => console.log(`failed writing 5chan boards: ${e.message}`)),
     fiveChanBoardsIntervalMs,
+  );
+  setInterval(
+    () =>
+      seeditCommunities
+        .write(monitorState.communitiesMonitoring)
+        .catch((e) => console.log(`failed writing Seedit communities: ${e.message}`)),
+    seeditCommunitiesIntervalMs,
   );
 }
 

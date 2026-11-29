@@ -8,6 +8,10 @@ import { gunzipSync } from "node:zlib";
 import { documentKey } from "./dashboard.mjs";
 import { FIVE_CHAN_BOARDS_SECONDS, createFiveChanBoardsSource } from "./five-chan-boards.mjs";
 import { RANGES } from "./ranges.mjs";
+import {
+  SEEDIT_COMMUNITIES_SECONDS,
+  createSeeditCommunitiesSource,
+} from "./seedit-communities.mjs";
 import { createStatsServer } from "./server.mjs";
 import { createSnapshots } from "./snapshots.mjs";
 
@@ -51,7 +55,7 @@ const fakeDashboard = () => {
   return dashboard;
 };
 
-const startServer = async ({ build = true, fiveChanBoards } = {}) => {
+const startServer = async ({ build = true, fiveChanBoards, seeditCommunities } = {}) => {
   const dashboard = fakeDashboard();
   const snapshots = createSnapshots({ dashboard, firstPassWaitSeconds: 0.05 });
   if (build) {
@@ -61,6 +65,7 @@ const startServer = async ({ build = true, fiveChanBoards } = {}) => {
     dashboard,
     snapshots,
     fiveChanBoards,
+    seeditCommunities,
     staticFiles,
     pageRoutes: new Set(["/", "/5chan", "/seedit"]),
   });
@@ -375,4 +380,146 @@ test("answers 502, readable from any origin, until the monitor writes the boards
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.deepEqual(await response.json(), { error: "Stats data is temporarily unavailable." });
+});
+
+// A communities file as the monitor writes it: one fetched community with a post, one never
+// fetched.
+const communitiesFile = {
+  version: 1,
+  generatedAt: 1800000000,
+  communities: [
+    {
+      address: "askseedit.bso",
+      publicKey: "12D3KooWNv5HzmkcKZkxMn1SrfMyozTdTJSr7kA1bzEKKa7PTS5N",
+      updatedAt: 1799999990,
+      posts: [
+        {
+          cid: "QmPost",
+          raw: {
+            comment: { title: "ünïcödé", content: "no link", timestamp: 1 },
+            commentUpdate: { cid: "QmPost", replyCount: 2, signature: { signature: "x" } },
+          },
+        },
+      ],
+    },
+    { address: "memes-posting.bso", publicKey: null, updatedAt: null, posts: [] },
+  ],
+};
+
+// Both app stores, each over its own file; `null` leaves a file unwritten.
+const startAppServer = async (t, { boards = boardsFile, communities = communitiesFile } = {}) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "stats-app-documents-"));
+  const boardsPath = path.join(directory, "5chan-boards.json");
+  const communitiesPath = path.join(directory, "seedit-communities.json");
+  const writeCommunities = (document) => fs.writeFile(communitiesPath, JSON.stringify(document));
+  if (boards) {
+    await fs.writeFile(boardsPath, JSON.stringify(boards));
+  }
+  if (communities) {
+    await writeCommunities(communities);
+  }
+  const fiveChanBoards = createSnapshots({
+    dashboard: createFiveChanBoardsSource({ filePath: boardsPath }),
+    windowSeconds: FIVE_CHAN_BOARDS_SECONDS,
+    firstPassWaitSeconds: 0.05,
+  });
+  const seeditCommunities = createSnapshots({
+    dashboard: createSeeditCommunitiesSource({ filePath: communitiesPath }),
+    windowSeconds: SEEDIT_COMMUNITIES_SECONDS,
+    firstPassWaitSeconds: 0.05,
+  });
+  const server = await startServer({ fiveChanBoards, seeditCommunities });
+  t.after(async () => {
+    fiveChanBoards.stop();
+    seeditCommunities.stop();
+    await server.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  });
+  return { ...server, fiveChanBoards, seeditCommunities, writeCommunities };
+};
+
+test("serves the Seedit communities snapshot to any origin and ignores query parameters", async (t) => {
+  const server = await startAppServer(t);
+  await server.seeditCommunities.refresh();
+
+  const response = await server.get("/api/v1/seedit/communities?range=30d&unknown=1");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  assert.equal(response.headers.get("cache-control"), "public, max-age=60");
+  assert.equal(
+    response.headers.get("cloudflare-cdn-cache-control"),
+    "max-age=60, stale-while-revalidate=600",
+  );
+  assert.match(response.headers.get("content-type"), /^application\/json/);
+  const text = await response.text();
+  assert.deepEqual(JSON.parse(text), communitiesFile);
+  const [{ raw }] = communitiesFile.communities[0].posts;
+  assert.ok(text.includes(JSON.stringify(raw.comment)));
+  assert.ok(text.includes(JSON.stringify(raw.commentUpdate)));
+
+  const etag = response.headers.get("etag");
+  const cached = await server.get("/api/v1/seedit/communities", {
+    headers: { "If-None-Match": etag },
+  });
+  assert.equal(cached.status, 304);
+  assert.equal(cached.headers.get("access-control-allow-origin"), "*");
+  assert.equal(
+    cached.headers.get("cloudflare-cdn-cache-control"),
+    "max-age=60, stale-while-revalidate=600",
+  );
+  const head = await server.get("/api/v1/seedit/communities", { method: "HEAD" });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get("access-control-allow-origin"), "*");
+  assert.equal(await head.text(), "");
+
+  assert.equal((await server.get("/api/v1/seedit/communities/extra")).status, 404);
+  assert.equal((await server.get("/api/v1/seedit")).status, 404);
+  assert.equal((await server.get("/api/v1/seedit/boards")).status, 404);
+});
+
+test("reads the communities file only on the snapshot schedule", async (t) => {
+  const server = await startAppServer(t);
+  await server.seeditCommunities.refresh();
+
+  const newer = { ...communitiesFile, generatedAt: communitiesFile.generatedAt + 60 };
+  await server.writeCommunities(newer);
+  const beforeRefresh = await server.get("/api/v1/seedit/communities");
+  assert.equal((await beforeRefresh.json()).generatedAt, communitiesFile.generatedAt);
+
+  await server.seeditCommunities.refresh();
+  const afterRefresh = await server.get("/api/v1/seedit/communities");
+  assert.equal((await afterRefresh.json()).generatedAt, newer.generatedAt);
+
+  // A broken file keeps the last good snapshot.
+  await server.writeCommunities({ version: 2 });
+  await server.seeditCommunities.refresh();
+  const kept = await server.get("/api/v1/seedit/communities");
+  assert.equal((await kept.json()).generatedAt, newer.generatedAt);
+});
+
+test("answers 502 for the Seedit communities, readable from any origin, while 5chan's boards still load", async (t) => {
+  const server = await startAppServer(t, { communities: null });
+  server.seeditCommunities.start();
+  await server.fiveChanBoards.refresh();
+
+  const response = await server.get("/api/v1/seedit/communities");
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await response.json(), { error: "Stats data is temporarily unavailable." });
+
+  const boards = await server.get("/api/v1/5chan/boards");
+  assert.equal(boards.status, 200);
+  assert.deepEqual(await boards.json(), boardsFile);
+});
+
+test("answers 502 for 5chan's boards while the Seedit communities still load", async (t) => {
+  const server = await startAppServer(t, { boards: null });
+  server.fiveChanBoards.start();
+  await server.seeditCommunities.refresh();
+
+  assert.equal((await server.get("/api/v1/5chan/boards")).status, 502);
+  const communities = await server.get("/api/v1/seedit/communities");
+  assert.equal(communities.status, 200);
+  assert.deepEqual(await communities.json(), communitiesFile);
 });

@@ -15,6 +15,11 @@ import {
 } from "./five-chan-boards.mjs";
 import { createPrometheusClient } from "./prometheus.mjs";
 import { DEFAULT_RANGE, RANGES, SNAPSHOT_SECONDS } from "./ranges.mjs";
+import {
+  SEEDIT_COMMUNITIES_KEY,
+  SEEDIT_COMMUNITIES_SECONDS,
+  createSeeditCommunitiesSource,
+} from "./seedit-communities.mjs";
 import { createSnapshots } from "./snapshots.mjs";
 import { loadStaticFiles } from "./static-files.mjs";
 
@@ -57,22 +62,17 @@ const acceptsGzip = (header = "") =>
     return coding.toLowerCase() === "gzip" && (!quality || Number(quality.slice(2)) > 0);
   });
 
-// Public, read-only data that the 5chan app reads from any origin (web forks, Android, Electron).
+// Public, read-only data that the 5chan and Seedit apps read from any origin (web forks, Android,
+// Electron).
 const publicReadHeaders = { "Access-Control-Allow-Origin": "*" };
 
-// Lets Cloudflare keep serving an expired 5chan document for up to 10 minutes while it refetches
-// in the background, so the first visitor after each expiry does not wait for this server. Only
+// Lets Cloudflare keep serving an expired app document for up to 10 minutes while it refetches in
+// the background, so the first visitor after each expiry does not wait for this server. Only
 // Cloudflare reads this header and it does not forward it, so browsers still follow Cache-Control.
 // 5chan discards snapshots older than an hour.
-const fiveChanEdgeHeaders = {
-  "Cloudflare-CDN-Cache-Control": `max-age=${FIVE_CHAN_BOARDS_SECONDS}, stale-while-revalidate=600`,
-};
-
-// The home page's Popular Threads box reads the boards, its Stats box the much smaller stats.
-const fiveChanDocumentKeys = {
-  "/api/v1/5chan/boards": FIVE_CHAN_BOARDS_KEY,
-  "/api/v1/5chan/stats": FIVE_CHAN_STATS_KEY,
-};
+const appEdgeHeaders = (maxAge) => ({
+  "Cloudflare-CDN-Cache-Control": `max-age=${maxAge}, stale-while-revalidate=600`,
+});
 
 const sendSnapshot = (
   request,
@@ -117,25 +117,45 @@ export const createStatsServer = ({
   dashboard,
   snapshots,
   fiveChanBoards,
+  seeditCommunities,
   staticFiles,
   pageRoutes,
 }) => {
+  // The documents the apps' home pages read, each from its own snapshot store: 5chan's Popular
+  // Threads box reads the boards, its Stats box the much smaller stats, and Seedit's Recent posts
+  // card the communities.
+  const appDocuments = new Map([
+    [
+      "/api/v1/5chan/boards",
+      { store: fiveChanBoards, key: FIVE_CHAN_BOARDS_KEY, maxAge: FIVE_CHAN_BOARDS_SECONDS },
+    ],
+    [
+      "/api/v1/5chan/stats",
+      { store: fiveChanBoards, key: FIVE_CHAN_STATS_KEY, maxAge: FIVE_CHAN_BOARDS_SECONDS },
+    ],
+    [
+      "/api/v1/seedit/communities",
+      { store: seeditCommunities, key: SEEDIT_COMMUNITIES_KEY, maxAge: SEEDIT_COMMUNITIES_SECONDS },
+    ],
+  ]);
+
   // Takes no parameters: any query string is ignored.
-  const handleFiveChanDocument = async (request, response, key) => {
-    const snapshot = await fiveChanBoards.get(key);
+  const handleAppDocument = async (request, response, { store, key, maxAge }) => {
+    const snapshot = await store.get(key);
     if (!snapshot) {
       sendUnavailable(response, publicReadHeaders);
       return;
     }
     sendSnapshot(request, response, snapshot, {
-      maxAge: FIVE_CHAN_BOARDS_SECONDS,
-      headers: { ...publicReadHeaders, ...fiveChanEdgeHeaders },
+      maxAge,
+      headers: { ...publicReadHeaders, ...appEdgeHeaders(maxAge) },
     });
   };
 
   const handleApi = async (request, pathname, searchParams, response) => {
-    if (Object.hasOwn(fiveChanDocumentKeys, pathname) && fiveChanBoards) {
-      await handleFiveChanDocument(request, response, fiveChanDocumentKeys[pathname]);
+    const appDocument = appDocuments.get(pathname);
+    if (appDocument?.store) {
+      await handleAppDocument(request, response, appDocument);
       return;
     }
 
@@ -288,20 +308,27 @@ const main = () => {
         `stats snapshots: first pass built ${snapshots.size} documents in ${Date.now() - startedAt}ms`,
       ),
     );
-  // A separate store, so a missing boards file never delays or masks the Prometheus views. Reading
-  // a local file takes milliseconds, so while there is none a request answers 502 within a second
-  // rather than waiting out the store's retry interval.
+  // Separate stores, so a missing boards or communities file never delays or masks the Prometheus
+  // views or the other file. Reading a local file takes milliseconds, so while there is none a
+  // request answers 502 within a second rather than waiting out the store's retry interval.
   const fiveChanBoards = createSnapshots({
     dashboard: createFiveChanBoardsSource({ filePath: monitorConfig.fiveChanBoardsPath }),
     windowSeconds: FIVE_CHAN_BOARDS_SECONDS,
     firstPassWaitSeconds: 1,
   });
   fiveChanBoards.start();
+  const seeditCommunities = createSnapshots({
+    dashboard: createSeeditCommunitiesSource({ filePath: monitorConfig.seeditCommunitiesPath }),
+    windowSeconds: SEEDIT_COMMUNITIES_SECONDS,
+    firstPassWaitSeconds: 1,
+  });
+  seeditCommunities.start();
 
   const server = createStatsServer({
     dashboard,
     snapshots,
     fiveChanBoards,
+    seeditCommunities,
     staticFiles,
     pageRoutes: new Set(["/", ...clients.map(({ id }) => `/${id}`)]),
   });
@@ -312,6 +339,7 @@ const main = () => {
     process.on(signal, () => {
       snapshots.stop();
       fiveChanBoards.stop();
+      seeditCommunities.stop();
       server.close(() => process.exit(0));
       server.closeAllConnections();
     });
