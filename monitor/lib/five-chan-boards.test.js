@@ -9,6 +9,7 @@ import {
   isMediaThread,
   pickPopularThreads,
   popularityScore,
+  writeJsonFileAtomically,
 } from "./five-chan-boards.js";
 
 const NOW = 1_792_500_000;
@@ -382,4 +383,24 @@ test("ignores a record without an updatedAt", () => {
   assert.equal(fiveChanBoards.document([fetched]).boards[0].updatedAt, null);
   fiveChanBoards.recordCommunityUpdate(fetched, communityRecord([], { updatedAt: NOW }));
   assert.equal(fiveChanBoards.document([fetched]).boards[0].updatedAt, NOW);
+});
+
+test("writes to one file wait for each other, and a failed one does not stop the next", async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "five-chan-boards-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const filePath = path.join(directory, "boards.json");
+
+  // Overlapping writes would share one temporary file, and the later rename would fail.
+  const writes = [1, 2, 3].map((n) => writeJsonFileAtomically(filePath, { n }));
+  await Promise.all(writes);
+  assert.deepEqual(JSON.parse(await fs.readFile(filePath, "utf8")), { n: 3 });
+  assert.deepEqual(await fs.readdir(directory), ["boards.json"]);
+
+  // A directory in the file's place makes the rename fail; the next tick's write still runs.
+  const blockedPath = path.join(directory, "blocked.json");
+  await fs.mkdir(path.join(blockedPath, "child"), { recursive: true });
+  await assert.rejects(writeJsonFileAtomically(blockedPath, { n: 1 }));
+  await fs.rm(blockedPath, { recursive: true });
+  await writeJsonFileAtomically(blockedPath, { n: 2 });
+  assert.deepEqual(JSON.parse(await fs.readFile(blockedPath, "utf8")), { n: 2 });
 });

@@ -122,14 +122,32 @@ export const pickCommunityStats = (statsCid, communityStats) => {
   return stats;
 };
 
+// filePath -> the last write queued for it.
+const queuedWrites = new Map();
+
 // Written to a temporary file and renamed into place, so the web server never reads a partial
-// file.
+// file. Writes to one file wait for each other: a write still running when the next tick starts
+// would otherwise share its temporary file and rename a partial one into place.
 export const writeJsonFileAtomically = async (filePath, document) => {
   const body = JSON.stringify(document);
-  const temporaryPath = `${filePath}.${process.pid}.tmp`;
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  await fs.writeFile(temporaryPath, body);
-  await fs.rename(temporaryPath, filePath);
+  const write = (queuedWrites.get(filePath) ?? Promise.resolve())
+    // a failed write is reported to its own caller; the next one still runs
+    .catch(() => {})
+    .then(async () => {
+      const temporaryPath = `${filePath}.${process.pid}.tmp`;
+      await fs.mkdir(path.dirname(filePath), { recursive: true });
+      await fs.writeFile(temporaryPath, body);
+      await fs.rename(temporaryPath, filePath);
+    });
+  queuedWrites.set(filePath, write);
+  write
+    .finally(() => {
+      if (queuedWrites.get(filePath) === write) {
+        queuedWrites.delete(filePath);
+      }
+    })
+    .catch(() => {});
+  return write;
 };
 
 export const createFiveChanBoards = ({

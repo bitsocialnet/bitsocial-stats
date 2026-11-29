@@ -230,6 +230,41 @@ test("an older record does not replace a newer one", () => {
   assert.deepEqual(entry.posts, [{ cid: same.commentUpdate.cid, raw: same }]);
 });
 
+test("a community whose name moves to another key starts over with that key's records", async (t) => {
+  const seeditCommunities = createSeeditCommunities({ filePath: "unused", now: () => NOW });
+  const before = community("askseedit.bso");
+  seeditCommunities.recordCommunityUpdate(
+    before,
+    communityRecord([pageEntry()], { updatedAt: NOW }),
+  );
+
+  // The new key's record is older than the old key's, and still replaces it.
+  const after = community("askseedit.bso", { publicKey: "12D3KooWnewKey" });
+  assert.deepEqual(seeditCommunities.document([after]).communities[0].posts, []);
+  const moved = pageEntry();
+  seeditCommunities.recordCommunityUpdate(
+    after,
+    communityRecord([moved], { updatedAt: NOW - 600 }),
+  );
+  let [entry] = seeditCommunities.document([after]).communities;
+  assert.equal(entry.publicKey, "12D3KooWnewKey");
+  assert.equal(entry.updatedAt, NOW - 600);
+  assert.deepEqual(entry.posts, [{ cid: moved.commentUpdate.cid, raw: moved }]);
+
+  // So does a restart that reads the old key's records from the file.
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "seedit-communities-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const filePath = path.join(directory, "seedit-communities.json");
+  const written = createSeeditCommunities({ filePath, now: () => NOW });
+  written.recordCommunityUpdate(before, communityRecord([pageEntry()], { updatedAt: NOW }));
+  await written.write([before]);
+  const restarted = createSeeditCommunities({ filePath, now: () => NOW });
+  await restarted.load();
+  [entry] = restarted.document([after]).communities;
+  assert.equal(entry.updatedAt, null);
+  assert.deepEqual(entry.posts, []);
+});
+
 test("ignores a record without an updatedAt", () => {
   const seeditCommunities = createSeeditCommunities({ filePath: "unused", now: () => NOW });
   const fetched = community("askseedit.bso");

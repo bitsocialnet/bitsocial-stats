@@ -43,8 +43,13 @@ export const createSeeditCommunities = ({
   now = () => Math.floor(Date.now() / 1000),
   log = () => {},
 }) => {
-  // address -> { updatedAt, candidates }, only for communities fetched at least once.
+  // address -> { publicKey, updatedAt, candidates }, only for communities fetched at least once.
+  // A record belongs to the key it was fetched under: a name that moves to another key starts over.
   const fetched = new Map();
+  const getRecord = (address, publicKey) => {
+    const record = fetched.get(address);
+    return record?.publicKey === (publicKey ?? null) ? record : undefined;
+  };
 
   const document = (communities) => {
     const nowSeconds = now();
@@ -54,7 +59,7 @@ export const createSeeditCommunities = ({
       communities: communities
         .filter(({ clientId }) => clientId === SEEDIT_CLIENT_ID)
         .map(({ address, publicKey }) => {
-          const community = fetched.get(address);
+          const community = getRecord(address, publicKey);
           return {
             address,
             publicKey: publicKey ?? null,
@@ -72,10 +77,14 @@ export const createSeeditCommunities = ({
       }
       const updatedAt = finiteNumber(communityUpdate?.updatedAt);
       // IPNS can still answer with an older record; keep the newest, as clients do.
-      if (updatedAt === undefined || updatedAt < fetched.get(community.address)?.updatedAt) {
+      if (
+        updatedAt === undefined ||
+        updatedAt < getRecord(community.address, community.publicKey)?.updatedAt
+      ) {
         return;
       }
       fetched.set(community.address, {
+        publicKey: community.publicKey ?? null,
         updatedAt,
         candidates: getPopularPostCandidates(communityUpdate),
       });
@@ -111,6 +120,7 @@ export const createSeeditCommunities = ({
           continue;
         }
         fetched.set(community.address, {
+          publicKey: typeof community.publicKey === "string" ? community.publicKey : null,
           updatedAt,
           candidates: Array.isArray(community.posts)
             ? community.posts.map((post) => post?.raw).filter(isPopularPostCandidate)
