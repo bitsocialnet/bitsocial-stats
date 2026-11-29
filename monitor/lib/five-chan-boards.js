@@ -5,6 +5,8 @@ import path from "node:path";
 // updatedAt, its stats and its most popular thread) and writes it to a JSON file that the stats
 // web server serves at /api/v1/5chan/boards and /api/v1/5chan/stats, so the home page does not
 // have to download every board over P2P before it can show its Popular Threads and Stats boxes.
+// The Seedit communities snapshot (seedit-communities.js) reuses its exported page, popularity and
+// file helpers.
 
 export const FIVE_CHAN_CLIENT_ID = "5chan";
 export const FIVE_CHAN_BOARDS_VERSION = 1;
@@ -21,12 +23,13 @@ const mediaExtensions = new Set(
 // The counts a community's stats file holds, e.g. weekActiveUserCount or allPostCount.
 const statsFieldPattern = /^(hour|day|week|month|year|all)(ActiveUser|Post|Reply)Count$/;
 
-const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-const finiteNumber = (value) =>
+export const isObject = (value) =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+export const finiteNumber = (value) =>
   typeof value === "number" && Number.isFinite(value) ? value : undefined;
 
 // A page entry is { comment, commentUpdate }: the CommentIpfs and CommentUpdate as published.
-const isHidden = ({ comment, commentUpdate }) =>
+export const isHidden = ({ comment, commentUpdate }) =>
   [comment, commentUpdate].some(
     (fields) => fields.pinned || fields.locked || fields.removed || fields.deleted,
   ) || Boolean(commentUpdate.edit?.deleted);
@@ -49,16 +52,20 @@ export const popularityScore = ({ comment, commentUpdate }, nowSeconds) => {
   return Math.max(replyCount, 0.1) / (1 + ageSeconds / POPULARITY_HALF_LIFE_SECONDS);
 };
 
-// The threads of the page a community record preloads that may become popular threads. A
-// community may preload any sort (5chan boards preload `active`, not `hot`), so this reads the
-// first page under `posts.pages`, as bitsocial-react-hooks' getPreloadedPostSortType does. A sort
-// published only as a page cid holds no threads in the record.
-export const getPopularThreadCandidates = (communityUpdate) => {
+// The entries of the page a community record preloads. A community may preload any sort (5chan
+// boards preload `active`, not `hot`), so this reads the first page under `posts.pages`, as
+// bitsocial-react-hooks' getPreloadedPostSortType does. A sort published only as a page cid holds
+// no entries in the record.
+export const getPreloadedPageEntries = (communityUpdate) => {
   const pages = communityUpdate?.posts?.pages;
   const preloadedSortType = isObject(pages) ? Object.keys(pages).find(Boolean) : undefined;
   const comments = preloadedSortType && pages[preloadedSortType]?.comments;
-  return Array.isArray(comments) ? comments.filter(isPopularThreadCandidate) : [];
+  return Array.isArray(comments) ? comments : [];
 };
+
+// The threads of the preloaded page that may become popular threads.
+export const getPopularThreadCandidates = (communityUpdate) =>
+  getPreloadedPageEntries(communityUpdate).filter(isPopularThreadCandidate);
 
 // A thread the home page can show with a picture: one with a thumbnail, or a link to a media file
 // (by its path's extension, or a `format` query like pbs.twimg.com's, as 5chan reads them).
@@ -78,25 +85,28 @@ export const isMediaThread = ({ comment }) => {
   return mediaExtensions.has(extension) || mediaExtensions.has(format);
 };
 
-// The board's single most popular thread: the best one with media, else the best with any link,
-// so a board of plain links still has one. Each record's `replies` preview is signed, so a thread
-// weighs its whole preview; one per board keeps the payload small.
-// The objects go out untouched: clients verify the author and community signatures and hash
-// `comment` to check `cid`, so any change would make the thread fail verification.
-export const pickPopularThreads = (candidates, nowSeconds) => {
-  const ranked = candidates
+// Page entries from the most to the least popular; equal scores keep their page order.
+export const rankByPopularity = (entries, nowSeconds) =>
+  entries
     .map((entry) => ({ entry, score: popularityScore(entry, nowSeconds) }))
     .sort((left, right) => right.score - left.score)
     .map(({ entry }) => entry);
+
+// A page entry as a snapshot sends it. The objects go out untouched: clients verify the author and
+// community signatures and hash `comment` to check `cid`, so any change would make the post fail
+// verification.
+export const toSnapshotPost = ({ comment, commentUpdate }) => ({
+  cid: commentUpdate.cid,
+  raw: { comment, commentUpdate },
+});
+
+// The board's single most popular thread: the best one with media, else the best with any link,
+// so a board of plain links still has one. Each record's `replies` preview is signed, so a thread
+// weighs its whole preview; one per board keeps the payload small.
+export const pickPopularThreads = (candidates, nowSeconds) => {
+  const ranked = rankByPopularity(candidates, nowSeconds);
   const best = ranked.find(isMediaThread) ?? ranked[0];
-  return best
-    ? [
-        {
-          cid: best.commentUpdate.cid,
-          raw: { comment: best.comment, commentUpdate: best.commentUpdate },
-        },
-      ]
-    : [];
+  return best ? [toSnapshotPost(best)] : [];
 };
 
 export const pickCommunityStats = (statsCid, communityStats) => {
@@ -110,6 +120,34 @@ export const pickCommunityStats = (statsCid, communityStats) => {
     }
   }
   return stats;
+};
+
+// filePath -> the last write queued for it.
+const queuedWrites = new Map();
+
+// Written to a temporary file and renamed into place, so the web server never reads a partial
+// file. Writes to one file wait for each other: a write still running when the next tick starts
+// would otherwise share its temporary file and rename a partial one into place.
+export const writeJsonFileAtomically = async (filePath, document) => {
+  const body = JSON.stringify(document);
+  const write = (queuedWrites.get(filePath) ?? Promise.resolve())
+    // a failed write is reported to its own caller; the next one still runs
+    .catch(() => {})
+    .then(async () => {
+      const temporaryPath = `${filePath}.${process.pid}.tmp`;
+      await fs.mkdir(path.dirname(filePath), { recursive: true });
+      await fs.writeFile(temporaryPath, body);
+      await fs.rename(temporaryPath, filePath);
+    });
+  queuedWrites.set(filePath, write);
+  write
+    .finally(() => {
+      if (queuedWrites.get(filePath) === write) {
+        queuedWrites.delete(filePath);
+      }
+    })
+    .catch(() => {});
+  return write;
 };
 
 export const createFiveChanBoards = ({
@@ -209,14 +247,8 @@ export const createFiveChanBoards = ({
       }
     },
 
-    // Written to a temporary file and renamed into place, so the web server never reads a
-    // partial file.
-    async write(communities) {
-      const body = JSON.stringify(document(communities));
-      const temporaryPath = `${filePath}.${process.pid}.tmp`;
-      await fs.mkdir(path.dirname(filePath), { recursive: true });
-      await fs.writeFile(temporaryPath, body);
-      await fs.rename(temporaryPath, filePath);
+    write(communities) {
+      return writeJsonFileAtomically(filePath, document(communities));
     },
   };
 };

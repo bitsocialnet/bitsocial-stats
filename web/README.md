@@ -16,6 +16,7 @@ The public dashboard at `https://stats.bitsocial.net/`: a Network overview at `/
 | `GET /api/v1/clients/:client/communities/:address?range=` | One community's activity, peer and availability series                                                       |
 | `GET /api/v1/5chan/boards`                                | Every 5chan board's record time, stats and most popular threads, for the 5chan home page (see below)         |
 | `GET /api/v1/5chan/stats`                                 | The same boards without their threads, for the 5chan home page's Stats box                                   |
+| `GET /api/v1/seedit/communities`                          | Every Seedit default community's record time and most popular post, for Seedit's home page (see below)       |
 
 Ranges are `6h`, `24h` (default), `7d` and `14d`. Series share the response's `range.start` and `range.step`; availability values are the share of each step a check passed.
 
@@ -51,6 +52,31 @@ The old Grafana shared-dashboard URLs (`/public-dashboards/<token>`) redirect to
 - Clients must treat the threads like any other page from a peer: verify the author signature on `raw.comment`, the community signature on `raw.commentUpdate`, and that `raw.comment` hashes to `cid`. The stats numbers cannot be verified that way; they are what this provider read from each board's `statsCid`.
 
 How it updates: on each IPNS pass (every 10 minutes) the monitor keeps every 5chan board's record and stats, and once a minute writes the boards to `stats/monitor/exports/5chan-boards.json` (`BITSOCIAL_STATS_5CHAN_BOARDS_PATH` overrides the path), replacing it atomically. Compose shares that directory between the monitor and this server through a volume (`stats-monitor-exports` locally, `bitsocial-stats-monitor-exports` in [`../deploy/compose.yaml`](../deploy/compose.yaml)). This server reads the file on its own 60 second schedule, never per request, and answers both endpoints from memory with an ETag, `Cache-Control: public, max-age=60` and `Access-Control-Allow-Origin: *`, since the data is public and read from 5chan's web, Android and Electron origins. It also sends `Cloudflare-CDN-Cache-Control: max-age=60, stale-while-revalidate=600`, which only Cloudflare reads and does not forward: once its copy expires, Cloudflare keeps serving it for up to 10 minutes while it refetches in the background, so visitors do not wait for this server. Like the other API documents, the body is gzipped once per snapshot and sent compressed to clients that accept gzip; Caddy's `encode gzip` passes an already-encoded response through, so the Caddy block needs no change. A restarted monitor starts from its last file, and a file that fails to parse keeps the previous snapshot. Until the first file exists the endpoint answers `502`.
+
+### Seedit communities provider
+
+`GET /api/v1/seedit/communities` lets Seedit's home page fill its Recent posts card from one request instead of first downloading every default community over P2P. It lists every community in the monitor's Seedit list ([`../monitor/data/seedit-communities.snapshot.json`](../monitor/data/seedit-communities.snapshot.json)), including communities the monitor has not fetched yet, and takes no parameters (any query string is ignored).
+
+```json
+{
+  "version": 1,
+  "generatedAt": 1800000000,
+  "communities": [
+    {
+      "address": "askseedit.bso",
+      "publicKey": "12D3KooW...",
+      "updatedAt": 1799999990,
+      "posts": [{ "cid": "Qm...", "raw": { "comment": {}, "commentUpdate": {} } }]
+    }
+  ]
+}
+```
+
+- `generatedAt` (when the monitor last picked the posts) and `updatedAt` (the community record's own `updatedAt`) are unix seconds. `publicKey` is `null` when the list gives none and the address does not resolve, and a community the monitor has not fetched yet has `updatedAt: null` and `posts: []`.
+- `posts` holds at most one post: the community's most popular one from the page its record preloads (the first key of `posts.pages`; a record with no preloaded page has none). Posts without a title, pinned, locked, removed and deleted posts are skipped; a post needs no link or media. The rest are ranked by the same score as 5chan's popular threads, `max(replyCount, 0.1) / (1 + age / 72h)`, with no preference for media.
+- `raw.comment` and `raw.commentUpdate` are the objects exactly as the community published them, signed `replies` preview included, and clients must verify them as they would any page from a peer (see the [5chan boards provider](#5chan-boards-provider)).
+
+It updates like the 5chan boards: on each IPNS pass the monitor keeps every Seedit community's newest record, and once a minute writes the communities to `stats/monitor/exports/seedit-communities.json` (`BITSOCIAL_STATS_SEEDIT_COMMUNITIES_PATH` overrides the path) in the same shared exports volume. This server reads that file on its own 60 second schedule, in a store separate from the 5chan one so either file can be missing without affecting the other, and answers with the same ETag, caching, CORS and `Cloudflare-CDN-Cache-Control` headers, the same restart and broken-file behavior, and `502` until the first file exists.
 
 ### Development
 

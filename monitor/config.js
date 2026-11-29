@@ -25,6 +25,10 @@ const parseCsvEnv = (value) =>
 const fiveChanBoardsPath =
   process.env.BITSOCIAL_STATS_5CHAN_BOARDS_PATH ||
   path.join(monitorRoot, "exports", "5chan-boards.json");
+// The Seedit communities snapshot, served at /api/v1/seedit/communities, goes next to it.
+const seeditCommunitiesPath =
+  process.env.BITSOCIAL_STATS_SEEDIT_COMMUNITIES_PATH ||
+  path.join(monitorRoot, "exports", "seedit-communities.json");
 
 const kuboRpcUrl = process.env.BITSOCIAL_STATS_KUBO_RPC_URL || "http://127.0.0.1:5001";
 const pubsubKuboRpcUrl = process.env.BITSOCIAL_STATS_PUBSUB_KUBO_RPC_URL || kuboRpcUrl;
@@ -161,6 +165,7 @@ export default {
   delegatedRoutingUrls,
   bsoResolverProviders,
   fiveChanBoardsPath,
+  seeditCommunitiesPath,
   kuboRpcUrl,
   pubsubKuboRpcUrl,
   pkcOptions: {

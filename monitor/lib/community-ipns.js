@@ -67,8 +67,9 @@ const fetchCommunityUpdate = async (communityName, publicKey) => {
 };
 
 // `fiveChanBoards` (lib/five-chan-boards.js) keeps each 5chan board's record and stats for the
-// 5chan boards snapshot.
-export const monitorCommunitiesIpns = async ({ fiveChanBoards } = {}) => {
+// 5chan boards snapshot, and `seeditCommunities` (lib/seedit-communities.js) each Seedit
+// community's record for the Seedit communities snapshot.
+export const monitorCommunitiesIpns = async ({ fiveChanBoards, seeditCommunities } = {}) => {
   for (const community of monitorState.communitiesMonitoring) {
     debug(`fetching community '${community?.name}' via IPNS public key '${community?.publicKey}'`);
     (async () => {
@@ -96,6 +97,7 @@ export const monitorCommunitiesIpns = async ({ fiveChanBoards } = {}) => {
 
         prometheusObserveCommunityUpdate(community.address, communityUpdate);
         fiveChanBoards?.recordCommunityUpdate(community, communityUpdate);
+        seeditCommunities?.recordCommunityUpdate(community, communityUpdate);
 
         // fetch community stats
         if (communityUpdate.statsCid) {
