@@ -6,7 +6,7 @@ import { HistoryStrip } from "@/components/history-strip";
 import { Lamp } from "@/components/primitives";
 import { healthOf } from "@/lib/health";
 import { formatAge, formatCompact, formatInteger, formatPercent } from "@/lib/format";
-import type { ClientInfo, CommunityRow, RangeInfo } from "@/lib/types";
+import type { ClientInfo, CommunityRow, RangeInfo, RangeKey } from "@/lib/types";
 
 type SortKey =
   | "name"
@@ -507,6 +507,7 @@ export function CommunitiesTable({
   client,
   communities,
   range,
+  selectedRange,
   color,
   offlineAfterSeconds,
   selectedAddress,
@@ -515,6 +516,7 @@ export function CommunitiesTable({
   communities: CommunityRow[];
   selectedAddress: string | null;
   range: RangeInfo;
+  selectedRange: RangeKey;
   color: string;
   offlineAfterSeconds: number;
 }) {
@@ -541,7 +543,7 @@ export function CommunitiesTable({
         : { key, descending: key !== "name" && key !== "lastPubsubMessageAge" },
     );
   const rowHref = (address: string) =>
-    hrefFor(`/${client.id}`, range.key, expanded === address ? null : address);
+    hrefFor(`/${client.id}`, selectedRange, expanded === address ? null : address);
   const toggleRow = (address: string) => navigate(rowHref(address), { scroll: false });
   const detail = (row: CommunityRow) => {
     const { code, name } = splitTitle(row);

@@ -230,6 +230,7 @@ export function ClientPage({
           communities={data.communities}
           selectedAddress={selectedAddress}
           range={data.range}
+          selectedRange={range}
           color={color}
           offlineAfterSeconds={data.offlineAfterSeconds}
         />

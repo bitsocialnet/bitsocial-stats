@@ -327,9 +327,14 @@ const main = async () => {
     console.warn(`no built dashboard in ${distDir}; serving the API only`);
   }
 
-  const renderer = staticFiles.size
-    ? await import(pathToFileURL(path.join(distDir, "server", "entry-server.js")).href)
-    : null;
+  const rendererPath = path.join(distDir, "server", "entry-server.js");
+  const renderer =
+    staticFiles.size && fs.existsSync(rendererPath)
+      ? await import(pathToFileURL(rendererPath).href)
+      : null;
+  if (staticFiles.size && !renderer) {
+    console.warn(`no server renderer in ${distDir}; rebuild the dashboard to serve HTML snapshots`);
+  }
   const snapshots = createSnapshots({ dashboard });
   const startedAt = Date.now();
   snapshots
