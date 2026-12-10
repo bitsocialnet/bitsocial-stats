@@ -4,6 +4,7 @@ import { Delta, KpiBand } from "@/components/kpi-band";
 import { ExternalLink, Legend, Panel, Section } from "@/components/primitives";
 import { Freshness, PageHeader } from "@/components/shell";
 import { TimeChart } from "@/components/time-chart";
+import { useStaticRender } from "@/lib/render-context";
 import { useStats } from "@/lib/api";
 import { NEUTRAL, NEUTRAL_DIM, withAlpha } from "@/lib/colors";
 import {
@@ -22,7 +23,16 @@ const addSeries = (left: Series, right: Series) =>
     value === null && right[index] === null ? null : (value ?? 0) + (right[index] ?? 0),
   );
 
-export function ClientPage({ view, range }: { view: ViewDefinition; range: RangeKey }) {
+export function ClientPage({
+  view,
+  range,
+  selectedAddress,
+}: {
+  view: ViewDefinition;
+  range: RangeKey;
+  selectedAddress: string | null;
+}) {
+  const server = useStaticRender();
   const { data, fetchedAt, error, loading, isPrevious } = useStats<ClientView>(
     `/api/v1/clients/${view.id}?range=${range}`,
   );
@@ -41,6 +51,8 @@ export function ClientPage({ view, range }: { view: ViewDefinition; range: Range
             {data.totals.communitiesTotal} {client.communities} from {client.source}.{" "}
             <ExternalLink href={client.appUrl}>{new URL(client.appUrl).host}</ExternalLink>
           </>
+        ) : server ? (
+          "Listed communities monitored by Bitsocial Stats."
         ) : (
           "Loading…"
         )
@@ -216,6 +228,7 @@ export function ClientPage({ view, range }: { view: ViewDefinition; range: Range
         <CommunitiesTable
           client={client}
           communities={data.communities}
+          selectedAddress={selectedAddress}
           range={data.range}
           color={color}
           offlineAfterSeconds={data.offlineAfterSeconds}

@@ -1,3 +1,4 @@
+import { useStaticRender } from "@/lib/render-context";
 import { useId, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { formatCompact, formatMoment, formatTick, lastKnown } from "@/lib/format";
 import type { RangeInfo, Series } from "@/lib/types";
@@ -233,6 +234,7 @@ export function TimeChart({
   integer = true,
   axes = true,
 }: TimeChartProps) {
+  const server = useStaticRender();
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const readoutId = useId();
   const points = series[0]?.values.length ?? 0;
@@ -283,127 +285,175 @@ export function TimeChart({
   });
 
   return (
-    <div className="relative select-none" style={{ height: height + (axes ? AXIS_BAND : 0) }}>
-      <div className="absolute inset-x-0 top-0" style={{ height }}>
-        <svg
-          viewBox={`0 0 ${VIEW_WIDTH} ${height}`}
-          preserveAspectRatio="none"
-          className="absolute inset-0 h-full w-full overflow-visible"
-          aria-hidden="true"
-        >
-          {(axes ? [0, yMax / 2, yMax] : [0]).map((tick) => (
-            <line
+    <>
+      <div className="relative select-none" style={{ height: height + (axes ? AXIS_BAND : 0) }}>
+        <div className="absolute inset-x-0 top-0" style={{ height }}>
+          <svg
+            viewBox={`0 0 ${VIEW_WIDTH} ${height}`}
+            preserveAspectRatio="none"
+            className="absolute inset-0 h-full w-full overflow-visible"
+            aria-hidden="true"
+          >
+            {(axes ? [0, yMax / 2, yMax] : [0]).map((tick) => (
+              <line
+                key={tick}
+                x1={0}
+                x2={VIEW_WIDTH}
+                y1={scale.yAt(tick)}
+                y2={scale.yAt(tick)}
+                style={{ stroke: "rgb(var(--line))" }}
+                strokeWidth={1}
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+            {series.map(({ key, color }, index) => (
+              <path
+                key={`area-${key}`}
+                d={areaPath(tops[index], bottoms[index], scale)}
+                style={{ fill: color, fillOpacity: stacked ? 0.3 : series.length === 1 ? 0.12 : 0 }}
+              />
+            ))}
+            {series.map(({ key, color }, index) => (
+              <path
+                key={`line-${key}`}
+                d={linePath(tops[index], scale)}
+                fill="none"
+                style={{ stroke: color }}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+            {hover && (
+              <line
+                x1={scale.xAt(hover.index)}
+                x2={scale.xAt(hover.index)}
+                y1={0}
+                y2={height}
+                style={{ stroke: "rgb(var(--ink-3))" }}
+                strokeWidth={1}
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+          </svg>
+
+          {(axes ? [yMax / 2, yMax] : []).map((tick) => (
+            <span
               key={tick}
-              x1={0}
-              x2={VIEW_WIDTH}
-              y1={scale.yAt(tick)}
-              y2={scale.yAt(tick)}
-              style={{ stroke: "rgb(var(--line))" }}
-              strokeWidth={1}
-              vectorEffect="non-scaling-stroke"
-            />
+              aria-hidden="true"
+              className="tabular pointer-events-none absolute left-0 -translate-y-full pb-0.5 text-[11px] leading-none text-ink-3"
+              style={{ top: scale.yAt(tick) }}
+            >
+              {format(tick)}
+            </span>
           ))}
-          {series.map(({ key, color }, index) => (
-            <path
-              key={`area-${key}`}
-              d={areaPath(tops[index], bottoms[index], scale)}
-              style={{ fill: color, fillOpacity: stacked ? 0.3 : series.length === 1 ? 0.12 : 0 }}
-            />
-          ))}
-          {series.map(({ key, color }, index) => (
-            <path
-              key={`line-${key}`}
-              d={linePath(tops[index], scale)}
-              fill="none"
-              style={{ stroke: color }}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
+
+          {!hasData && (
+            <p className="absolute inset-0 flex items-center justify-center text-sm text-ink-3">
+              No data in this range
+            </p>
+          )}
+
+          {hover &&
+            series.map(({ key, color }, index) => {
+              const value = tops[index][hover.index];
+              return value === null ? null : (
+                <span
+                  key={`dot-${key}`}
+                  className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-panel"
+                  style={{
+                    left: `${hover.fraction * 100}%`,
+                    top: scale.yAt(value),
+                    background: color,
+                  }}
+                />
+              );
+            })}
+
           {hover && (
-            <line
-              x1={scale.xAt(hover.index)}
-              x2={scale.xAt(hover.index)}
-              y1={0}
-              y2={height}
-              style={{ stroke: "rgb(var(--ink-3))" }}
-              strokeWidth={1}
-              vectorEffect="non-scaling-stroke"
+            <Readout
+              id={readoutId}
+              series={series}
+              index={hover.index}
+              fraction={hover.fraction}
+              time={hover.time}
+              format={format}
             />
           )}
-        </svg>
 
-        {(axes ? [yMax / 2, yMax] : []).map((tick) => (
-          <span
-            key={tick}
-            aria-hidden="true"
-            className="tabular pointer-events-none absolute left-0 -translate-y-full pb-0.5 text-[11px] leading-none text-ink-3"
-            style={{ top: scale.yAt(tick) }}
-          >
-            {format(tick)}
-          </span>
-        ))}
-
-        {!hasData && (
-          <p className="absolute inset-0 flex items-center justify-center text-sm text-ink-3">
-            No data in this range
-          </p>
-        )}
-
-        {hover &&
-          series.map(({ key, color }, index) => {
-            const value = tops[index][hover.index];
-            return value === null ? null : (
-              <span
-                key={`dot-${key}`}
-                className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-panel"
-                style={{
-                  left: `${hover.fraction * 100}%`,
-                  top: scale.yAt(value),
-                  background: color,
-                }}
-              />
-            );
-          })}
-
-        {hover && (
-          <Readout
-            id={readoutId}
-            series={series}
-            index={hover.index}
-            fraction={hover.fraction}
-            time={hover.time}
-            format={format}
+          {/* A slider over the plot: pointer or arrow keys pick the moment the readout shows. */}
+          <div
+            role={server ? "img" : "slider"}
+            tabIndex={!server && hasData ? 0 : undefined}
+            aria-label={server ? `${label}. Latest: ${latest.join(", ")}` : label}
+            aria-orientation={server ? undefined : "horizontal"}
+            aria-valuemin={server ? undefined : 0}
+            aria-valuemax={server ? undefined : Math.max(0, last)}
+            aria-valuenow={server ? undefined : (hover?.index ?? latestIndex)}
+            aria-valuetext={
+              server
+                ? undefined
+                : hover
+                  ? `${formatMoment(hover.time)}: ${describe(hover.index)}`
+                  : `Latest: ${latest.join(", ")}`
+            }
+            className="absolute inset-0 cursor-crosshair touch-pan-y rounded-md"
+            onPointerMove={updateHover}
+            onPointerDown={updateHover}
+            // A lifted finger leaves the readout up; tapping elsewhere blurs the slider and clears it.
+            onPointerLeave={(event) => event.pointerType !== "touch" && setHoverIndex(null)}
+            onKeyDown={onKeyDown}
+            onBlur={() => setHoverIndex(null)}
           />
-        )}
+        </div>
 
-        {/* A slider over the plot: pointer or arrow keys pick the moment the readout shows. */}
-        <div
-          role="slider"
-          tabIndex={hasData ? 0 : -1}
-          aria-label={label}
-          aria-orientation="horizontal"
-          aria-valuemin={0}
-          aria-valuemax={Math.max(0, last)}
-          aria-valuenow={hover?.index ?? latestIndex}
-          aria-valuetext={
-            hover
-              ? `${formatMoment(hover.time)}: ${describe(hover.index)}`
-              : `Latest: ${latest.join(", ")}`
-          }
-          className="absolute inset-0 cursor-crosshair touch-pan-y rounded-md"
-          onPointerMove={updateHover}
-          onPointerDown={updateHover}
-          // A lifted finger leaves the readout up; tapping elsewhere blurs the slider and clears it.
-          onPointerLeave={(event) => event.pointerType !== "touch" && setHoverIndex(null)}
-          onKeyDown={onKeyDown}
-          onBlur={() => setHoverIndex(null)}
-        />
+        {axes && <TimeAxis range={range} />}
       </div>
-
-      {axes && <TimeAxis range={range} />}
-    </div>
+      {server && axes && (
+        <details className="mt-2 text-xs text-ink-2">
+          <summary className="cursor-pointer rounded py-1">View {label.toLowerCase()} data</summary>
+          <div
+            className="mt-2 max-h-64 overflow-auto"
+            tabIndex={0}
+            role="region"
+            aria-label={`${label} data`}
+          >
+            <table className="w-full text-left tabular">
+              <caption className="sr-only">{label}, timestamps in UTC</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="p-1">
+                    Time (UTC)
+                  </th>
+                  {series.map(({ key, label: name }) => (
+                    <th key={key} scope="col" className="p-1">
+                      {name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: points }, (_, index) => (
+                  <tr key={index}>
+                    <th scope="row" className="whitespace-nowrap p-1 font-normal">
+                      {new Date((range.start + index * range.step) * 1000)
+                        .toISOString()
+                        .replace("T", " ")
+                        .replace(".000Z", "")}
+                    </th>
+                    {series.map(({ key, values }) => (
+                      <td key={key} className="p-1">
+                        {values[index] == null ? "No data" : values[index]}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
+    </>
   );
 }

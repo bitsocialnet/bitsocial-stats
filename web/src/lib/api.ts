@@ -1,4 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
+import { useStaticRender } from "@/lib/render-context";
+import type { StatsRenderData } from "@/lib/render-context";
 import { RANGE_KEYS } from "@/lib/router";
 
 // A small cache of API responses shared by every component. A path refreshes once a minute while
@@ -20,6 +22,13 @@ interface Entry {
 }
 
 const entries = new Map<string, Entry>();
+
+/** Seed the live client with the exact snapshots shown in its initial HTML. */
+export function seedStats({ documents, fetchedAt }: StatsRenderData) {
+  for (const [path, data] of Object.entries(documents)) {
+    entries.set(path, { data, fetchedAt, loading: false });
+  }
+}
 // The latest data per view, kept so a range change can show the previous chart until the new one
 // arrives instead of flashing empty.
 const latestByView = new Map<string, Entry>();
@@ -117,6 +126,7 @@ const watch = (path: string) => {
   const cached = entries.get(path);
   if (cached?.data) {
     latestByView.set(viewKey(path), cached);
+    void prefetchOtherRanges(path);
   }
   const check = () => refreshIfStale(path);
   const interval = window.setInterval(check, CHECK_MS);
@@ -166,8 +176,20 @@ export interface StatsResult<T> {
 }
 
 export function useStats<T>(path: string | null): StatsResult<T> {
+  const server = useStaticRender();
   const subscribe = useMemo(() => subscribeTo(path), [path]);
-  useSyncExternalStore(subscribe, getVersion);
+  useSyncExternalStore(subscribe, getVersion, getVersion);
+
+  if (server) {
+    const data = path ? (server.documents[path] as T | undefined) : undefined;
+    return {
+      data,
+      fetchedAt: server.fetchedAt,
+      isPrevious: false,
+      loading: false,
+      error: data ? undefined : "Stats data is temporarily unavailable.",
+    };
+  }
 
   const entry = path ? entries.get(path) : undefined;
   const previous = path && !entry?.data ? latestByView.get(viewKey(path)) : undefined;

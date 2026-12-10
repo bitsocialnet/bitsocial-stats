@@ -4,7 +4,7 @@ The public dashboard at `https://stats.bitsocial.net/`: a Network overview at `/
 
 ### How it fits together
 
-- `src/` is a Vite + React + Tailwind single-page app.
+- `src/` is a Vite + React + Tailwind dashboard shared by the HTML renderer and the live client. Initial HTML includes the selected snapshot, SVG charts, native range and community links (`?community=address`), UTC data tables and timestamps. It works without JavaScript; reload to update it. JavaScript adds live refresh, chart readouts, sorting and filtering, starting from the same embedded snapshots. The regular Vite build also writes the private renderer to `dist/server/`, which is never served as a static asset.
 - `server/server.mjs` serves the built app and a read-only JSON API whose responses are snapshots the server builds itself. Every 30 seconds [`server/snapshots.mjs`](./server/snapshots.mjs) rebuilds every view for every range, client and listed community from a fixed set of PromQL queries, and requests are answered from memory with a pre-compressed body and an ETag. Each pass reads current values, including every chart's last point, at the pass time. Earlier chart points sit on a grid of the range's step, so each range's history is queried once per step (2 minutes for 6h, 10 minutes for 24h, an hour for 7d, 2 hours for 14d) and reused by the passes in between. Visitors only choose a view, a range from an allowlist and a community the monitor already lists, and never cause a Prometheus query, so traffic does not change the load on Prometheus. A view whose queries all fail in a pass keeps its previous snapshot, and the dashboard shows each response's age from its `generatedAt`, turning amber once it is over 5 minutes old.
 - The PromQL lives in [`../shared/stats-queries.mjs`](../shared/stats-queries.mjs), shared with the Grafana dashboard generator so both report the same "online", "total posts" and "current users" numbers.
 - Community names and order come from the monitor's snapshots in [`../monitor/data`](../monitor/data), refreshed by `yarn build:stats-dashboards`.
@@ -93,6 +93,15 @@ yarn start:stats-web
 ```
 
 The API server also runs outside Docker against any Prometheus: `BITSOCIAL_STATS_PROMETHEUS_URL=http://127.0.0.1:9091 PORT=3302 yarn workspace @bitsocial/stats-web start`. It serves `dist/` when a build exists and the API alone otherwise.
+
+For no-JavaScript browser checks without Prometheus, build once and run the fixture server:
+
+```bash
+yarn build:stats-web
+PORT=3312 node web/server/fixtures/serve.mjs
+```
+
+This uses labeled sample data with the real built server and dashboard. Set `STATS_FIXTURE_MODE=stale` or `STATS_FIXTURE_MODE=unavailable` to check error states. Open `/5chan?range=7d&community=biz.bso` or `/seedit?community=askseedit.bso` for direct community drilldowns. Use the built server for HTML checks; the Vite hot-reload server remains client-only.
 
 Checks:
 

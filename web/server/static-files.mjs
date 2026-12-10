@@ -27,6 +27,7 @@ export const loadStaticFiles = (distDir) => {
   const files = new Map();
   for (const filePath of listFiles(distDir)) {
     const urlPath = `/${path.relative(distDir, filePath).split(path.sep).join("/")}`;
+    if (urlPath.startsWith("/server/")) continue;
     files.set(urlPath, {
       body: fs.readFileSync(filePath),
       contentType: contentTypes[path.extname(filePath)] || "application/octet-stream",
