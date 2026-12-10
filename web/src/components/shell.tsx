@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { LogoTile } from "@/components/primitives";
+import { useStaticRender } from "@/lib/render-context";
 import { formatAge } from "@/lib/format";
-import { RANGE_KEYS, hrefFor, navigate, onLinkClick, useLocation } from "@/lib/router";
+import { RANGE_KEYS, hrefFor, onLinkClick, useLocation } from "@/lib/router";
 import type { Overview } from "@/lib/types";
 import { VIEWS, type ViewDefinition } from "@/lib/views";
 
@@ -40,6 +41,7 @@ function Wordmark() {
 }
 
 function RailNav({ overview }: { overview: Overview | undefined }) {
+  const server = useStaticRender();
   const { pathname, range } = useLocation();
   return (
     <nav aria-label="Views">
@@ -68,7 +70,7 @@ function RailNav({ overview }: { overview: Overview | undefined }) {
                     {view.label}
                   </span>
                   <span className="tabular block truncate text-xs text-ink-3">
-                    {status?.long ?? "Loading…"}
+                    {status?.long ?? (server ? "Stats unavailable" : "Loading…")}
                   </span>
                 </span>
               </a>
@@ -169,6 +171,12 @@ export function AppShell({
         </header>
         <main className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-14 lg:pt-7">
           {children}
+          <noscript>
+            <p className="mt-6 text-xs text-ink-3">
+              Snapshot view. Reload this page to update the data. Chart times use the server time
+              zone; data tables show UTC.
+            </p>
+          </noscript>
         </main>
       </div>
 
@@ -178,31 +186,27 @@ export function AppShell({
 }
 
 export function RangePicker() {
-  const { pathname, range } = useLocation();
+  const { pathname, range, community } = useLocation();
   return (
-    <div
-      role="radiogroup"
-      aria-label="Time range"
-      className="flex rounded-full border border-line bg-panel p-0.5"
-    >
+    <nav aria-label="Time range" className="flex rounded-full border border-line bg-panel p-0.5">
       {RANGE_KEYS.map((key) => {
         const selected = key === range;
+        const href = hrefFor(pathname, key, community);
         return (
-          <button
+          <a
             key={key}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => navigate(hrefFor(pathname, key), { replace: true, scroll: false })}
-            className={`tabular min-w-11 rounded-full px-3 py-1.5 font-display text-[13px] font-semibold uppercase transition-colors ${
+            href={href}
+            aria-current={selected ? "true" : undefined}
+            onClick={onLinkClick(href, { replace: true, scroll: false })}
+            className={`tabular min-w-11 rounded-full px-3 py-1.5 text-center font-display text-[13px] font-semibold uppercase transition-colors ${
               selected ? "bg-accent-strong text-white" : "text-ink-2 hover:text-ink"
             }`}
           >
             {key}
-          </button>
+          </a>
         );
       })}
-    </div>
+    </nav>
   );
 }
 
@@ -253,6 +257,11 @@ export function Freshness({
     <p className="flex items-center gap-2 text-xs text-ink-3">
       <span className={`size-1.5 rounded-full ${tone}`} aria-hidden="true" />
       {text}
+      {updatedAt !== undefined && (
+        <time dateTime={new Date(updatedAt).toISOString()} className="text-ink-3">
+          {new Date(updatedAt).toISOString().replace("T", " ").slice(0, 16)} UTC
+        </time>
+      )}
       {/* Announce only failures and recoveries, not the ticking age. */}
       <span className="sr-only" aria-live="polite">
         {error ? "Stats could not be refreshed." : stale ? "Stats have stopped updating." : ""}

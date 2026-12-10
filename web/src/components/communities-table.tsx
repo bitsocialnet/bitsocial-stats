@@ -1,10 +1,12 @@
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
+import { useStaticRender } from "@/lib/render-context";
+import { hrefFor, navigate, onLinkClick } from "@/lib/router";
 import { CommunityDetail } from "@/components/community-detail";
 import { HistoryStrip } from "@/components/history-strip";
 import { Lamp } from "@/components/primitives";
 import { healthOf } from "@/lib/health";
 import { formatAge, formatCompact, formatInteger, formatPercent } from "@/lib/format";
-import type { ClientInfo, CommunityRow, RangeInfo } from "@/lib/types";
+import type { ClientInfo, CommunityRow, RangeInfo, RangeKey } from "@/lib/types";
 
 type SortKey =
   | "name"
@@ -314,6 +316,7 @@ interface RowListProps {
   offlineAfterSeconds: number;
   expanded: string | null;
   onToggle: (address: string) => void;
+  rowHref: (address: string) => string;
   detail: (row: CommunityRow) => ReactNode;
 }
 
@@ -324,7 +327,7 @@ function CommunityCards({
   range,
   offlineAfterSeconds,
   expanded,
-  onToggle,
+  rowHref,
   detail,
 }: RowListProps) {
   return (
@@ -338,10 +341,10 @@ function CommunityCards({
         ];
         return (
           <li key={row.address} className="px-3 py-3">
-            <button
-              type="button"
+            <a
+              href={rowHref(row.address)}
               aria-expanded={isOpen}
-              onClick={() => onToggle(row.address)}
+              onClick={onLinkClick(rowHref(row.address), { scroll: false })}
               className="block w-full rounded-lg text-left"
             >
               <span className="flex items-center gap-3">
@@ -366,7 +369,7 @@ function CommunityCards({
                   </span>
                 ))}
               </span>
-            </button>
+            </a>
             {isOpen && <div className="mt-3">{detail(row)}</div>}
           </li>
         );
@@ -384,21 +387,27 @@ function CommunityGrid({
   onSort,
   expanded,
   onToggle,
+  rowHref,
   detail,
 }: Omit<RowListProps, "range" | "offlineAfterSeconds"> & {
   columns: Column[];
   sort: Sort;
   onSort: (key: SortKey) => void;
 }) {
+  const server = useStaticRender();
   const Community = client.community[0].toUpperCase() + client.community.slice(1);
   const ariaSort = (key: SortKey) =>
     sort.key === key ? (sort.descending ? "descending" : "ascending") : undefined;
   const header = (key: SortKey, label: string, className = "") => (
     <div key={key} role="columnheader" aria-sort={ariaSort(key)} className={className}>
-      <button type="button" onClick={() => onSort(key)} className="rounded hover:text-ink">
-        {label}
-        {sort.key === key && <span aria-hidden="true">{sort.descending ? " ↓" : " ↑"}</span>}
-      </button>
+      {server ? (
+        label
+      ) : (
+        <button type="button" onClick={() => onSort(key)} className="rounded hover:text-ink">
+          {label}
+          {sort.key === key && <span aria-hidden="true">{sort.descending ? " ↓" : " ↑"}</span>}
+        </button>
+      )}
     </div>
   );
   const placement = (column: Column) =>
@@ -435,16 +444,15 @@ function CommunityGrid({
               <div
                 role="row"
                 className={`community-grid cursor-pointer border-b border-line px-3 py-2 hover:bg-raised/60 ${isOpen ? "bg-raised/60" : ""}`}
-                onClick={() => onToggle(row.address)}
+                onClick={(event) => {
+                  if (!(event.target as Element).closest("a")) onToggle(row.address);
+                }}
               >
                 <div role="cell" className="min-w-0">
-                  <button
-                    type="button"
+                  <a
+                    href={rowHref(row.address)}
                     aria-expanded={isOpen}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onToggle(row.address);
-                    }}
+                    onClick={onLinkClick(rowHref(row.address), { scroll: false })}
                     className="flex w-full min-w-0 items-center gap-2 rounded-md text-left"
                   >
                     <svg
@@ -461,7 +469,7 @@ function CommunityGrid({
                       />
                     </svg>
                     <CommunityName row={row} client={client} />
-                  </button>
+                  </a>
                 </div>
                 {columns.map((column) => (
                   <div
@@ -499,19 +507,24 @@ export function CommunitiesTable({
   client,
   communities,
   range,
+  selectedRange,
   color,
   offlineAfterSeconds,
+  selectedAddress,
 }: {
   client: ClientInfo;
   communities: CommunityRow[];
+  selectedAddress: string | null;
   range: RangeInfo;
+  selectedRange: RangeKey;
   color: string;
   offlineAfterSeconds: number;
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [sort, setSort] = useState<Sort>({ key: "postsLastDay", descending: true });
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const server = useStaticRender();
+  const expanded = selectedAddress;
 
   const counts = {
     all: communities.length,
@@ -529,8 +542,9 @@ export function CommunitiesTable({
         ? { key, descending: !current.descending }
         : { key, descending: key !== "name" && key !== "lastPubsubMessageAge" },
     );
-  const toggleRow = (address: string) =>
-    setExpanded((current) => (current === address ? null : address));
+  const rowHref = (address: string) =>
+    hrefFor(`/${client.id}`, selectedRange, expanded === address ? null : address);
+  const toggleRow = (address: string) => navigate(rowHref(address), { scroll: false });
   const detail = (row: CommunityRow) => {
     const { code, name } = splitTitle(row);
     return (
@@ -544,20 +558,22 @@ export function CommunitiesTable({
       />
     );
   };
-  const listProps = { client, rows, expanded, onToggle: toggleRow, detail };
+  const listProps = { client, rows, expanded, onToggle: toggleRow, rowHref, detail };
 
   return (
     <div className="panel">
-      <Toolbar
-        client={client}
-        query={query}
-        onQuery={setQuery}
-        status={status}
-        onStatus={setStatus}
-        counts={counts}
-        sort={sort}
-        onSort={setSort}
-      />
+      {!server && (
+        <Toolbar
+          client={client}
+          query={query}
+          onQuery={setQuery}
+          status={status}
+          onStatus={setStatus}
+          counts={counts}
+          sort={sort}
+          onSort={setSort}
+        />
+      )}
       {rows.length === 0 && (
         <p className="px-4 py-10 text-center text-sm text-ink-3">
           No {client.communities} match this filter.

@@ -18,7 +18,7 @@ const encode = async (document) => {
   const json = Buffer.from(JSON.stringify(document));
   const hash = createHash("sha256").update(json).digest("base64url").slice(0, 27);
   // Weak, because the gzip and identity bodies of one document share it.
-  return { json, gzip: await gzip(json), etag: `W/"${hash}"` };
+  return { document, json, gzip: await gzip(json), etag: `W/"${hash}"` };
 };
 
 export const createSnapshots = ({

@@ -13,6 +13,7 @@ import {
   FIVE_CHAN_STATS_KEY,
   createFiveChanBoardsSource,
 } from "./five-chan-boards.mjs";
+import { renderSnapshotPage } from "./pages.mjs";
 import { createPrometheusClient } from "./prometheus.mjs";
 import { DEFAULT_RANGE, RANGES, SNAPSHOT_SECONDS } from "./ranges.mjs";
 import {
@@ -120,6 +121,7 @@ export const createStatsServer = ({
   seeditCommunities,
   staticFiles,
   pageRoutes,
+  renderPage,
 }) => {
   // The documents the apps' home pages read, each from its own snapshot store: 5chan's Popular
   // Threads box reads the boards, its Stats box the much smaller stats, and Seedit's Recent posts
@@ -253,12 +255,38 @@ export const createStatsServer = ({
     }
 
     const isPage = file.contentType.startsWith("text/html");
-    response.writeHead(200, {
+    let body = file.body;
+    let status = 200;
+    // /index.html is another route to the network overview, rather than an empty app shell.
+    if (isPage && renderPage && (pageRoutes.has(routePath) || routePath === "/index.html")) {
+      const rendered = await renderSnapshotPage({
+        dashboard,
+        snapshots,
+        renderPage,
+        template: body.toString(),
+        pathname: routePath === "/index.html" ? "/" : routePath,
+        searchParams,
+      });
+      if (!rendered) {
+        response.writeHead(404, {
+          ...securityHeaders,
+          "Content-Type": "text/plain; charset=utf-8",
+        });
+        response.end(request.method === "HEAD" ? undefined : "Unknown community\n");
+        return;
+      }
+      ({ body, status } = rendered);
+    }
+    response.writeHead(status, {
       ...(isPage ? pageHeaders : { ...securityHeaders, "Cache-Control": file.cacheControl }),
       "Content-Type": file.contentType,
-      "Content-Length": file.body.length,
+      "Content-Length": body.length,
+      ...(status === 503 && {
+        "Cache-Control": "no-store",
+        "Retry-After": String(SNAPSHOT_SECONDS),
+      }),
     });
-    response.end(request.method === "HEAD" ? undefined : file.body);
+    response.end(request.method === "HEAD" ? undefined : body);
   };
 
   return http.createServer((request, response) => {
@@ -272,7 +300,7 @@ export const createStatsServer = ({
   });
 };
 
-const main = () => {
+const main = async () => {
   const serverDir = path.dirname(fileURLToPath(import.meta.url));
   const distDir = path.resolve(
     process.env.BITSOCIAL_STATS_WEB_DIST || path.join(serverDir, "..", "dist"),
@@ -299,6 +327,14 @@ const main = () => {
     console.warn(`no built dashboard in ${distDir}; serving the API only`);
   }
 
+  const rendererPath = path.join(distDir, "server", "entry-server.js");
+  const renderer =
+    staticFiles.size && fs.existsSync(rendererPath)
+      ? await import(pathToFileURL(rendererPath).href)
+      : null;
+  if (staticFiles.size && !renderer) {
+    console.warn(`no server renderer in ${distDir}; rebuild the dashboard to serve HTML snapshots`);
+  }
   const snapshots = createSnapshots({ dashboard });
   const startedAt = Date.now();
   snapshots
@@ -331,6 +367,7 @@ const main = () => {
     seeditCommunities,
     staticFiles,
     pageRoutes: new Set(["/", ...clients.map(({ id }) => `/${id}`)]),
+    renderPage: renderer?.renderPage,
   });
   server.listen(port, host, () => {
     console.log(`stats web listening on http://${host}:${port} (Prometheus: ${prometheusUrl})`);
@@ -347,5 +384,8 @@ const main = () => {
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main();
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
 }

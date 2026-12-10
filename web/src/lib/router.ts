@@ -1,3 +1,4 @@
+import { useStaticRender } from "@/lib/render-context";
 import { useSyncExternalStore, type MouseEvent } from "react";
 import type { RangeKey } from "@/lib/types";
 
@@ -21,18 +22,24 @@ const subscribe = (listener: () => void) => {
 const getLocation = () => `${window.location.pathname}${window.location.search}`;
 
 export function useLocation() {
-  const location = useSyncExternalStore(subscribe, getLocation);
-  const url = new URL(location, window.location.origin);
-  const pathname = url.pathname.replace(/\/+$/, "") || "/";
+  const server = useStaticRender();
+  const location = useSyncExternalStore(subscribe, getLocation, () => server?.location ?? "/");
+  const url = new URL(location, "http://localhost");
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  const pathname = path === "/index.html" ? "/" : path;
   const rangeParam = url.searchParams.get("range");
   const range = RANGE_KEYS.includes(rangeParam as RangeKey)
     ? (rangeParam as RangeKey)
     : DEFAULT_RANGE;
-  return { pathname, range };
+  return { pathname, range, community: url.searchParams.get("community") };
 }
 
-export const hrefFor = (pathname: string, range: RangeKey) =>
-  range === DEFAULT_RANGE ? pathname : `${pathname}?range=${range}`;
+export const hrefFor = (pathname: string, range: RangeKey, community?: string | null) => {
+  const params = new URLSearchParams();
+  if (range !== DEFAULT_RANGE) params.set("range", range);
+  if (community) params.set("community", community);
+  return `${pathname}${params.size ? `?${params}` : ""}`;
+};
 
 export function navigate(href: string, { replace = false, scroll = true } = {}) {
   if (href === getLocation()) {
@@ -50,17 +57,19 @@ export function navigate(href: string, { replace = false, scroll = true } = {}) 
 }
 
 /** Click handler for in-app links that keeps modifier-clicks opening new tabs. */
-export const onLinkClick = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return;
-  }
-  event.preventDefault();
-  navigate(href);
-};
+export const onLinkClick =
+  (href: string, options?: { replace?: boolean; scroll?: boolean }) =>
+  (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    navigate(href, options);
+  };
