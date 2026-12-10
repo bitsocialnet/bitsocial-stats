@@ -17,6 +17,7 @@ interface Entry {
   data?: unknown;
   error?: string;
   fetchedAt?: number;
+  receivedAt?: number;
   failedAt?: number;
   loading: boolean;
 }
@@ -25,8 +26,9 @@ const entries = new Map<string, Entry>();
 
 /** Seed the live client with the exact snapshots shown in its initial HTML. */
 export function seedStats({ documents, fetchedAt }: StatsRenderData) {
+  const receivedAt = Date.now();
   for (const [path, data] of Object.entries(documents)) {
-    entries.set(path, { data, fetchedAt, loading: false });
+    entries.set(path, { data, fetchedAt, receivedAt, loading: false });
   }
 }
 // The latest data per view, kept so a range change can show the previous chart until the new one
@@ -60,7 +62,8 @@ const load = async (path: string) => {
       throw new Error(body?.error || `The stats API answered ${response.status}.`);
     }
     const body: unknown = await response.json();
-    const loaded = { data: body, fetchedAt: Date.now(), loading: false };
+    const receivedAt = Date.now();
+    const loaded = { data: body, fetchedAt: receivedAt, receivedAt, loading: false };
     entries.set(path, loaded);
     // Only a path on screen is the view's previous data (watch() covers one opened on cached data),
     // not a range loaded in the background.
@@ -79,7 +82,8 @@ const load = async (path: string) => {
     } else {
       // Nobody is looking at this path (usually a background range load), so record no failure:
       // opening it later fetches it at once instead of showing this error.
-      entries.set(path, { data: current?.data, fetchedAt: current?.fetchedAt, loading: false });
+      const { data, fetchedAt, receivedAt } = current ?? {};
+      entries.set(path, { data, fetchedAt, receivedAt, loading: false });
     }
   }
   notify();
@@ -107,7 +111,7 @@ const prefetchOtherRanges = async (path: string) => {
 const refreshIfStale = (path: string) => {
   const entry = entries.get(path);
   const now = Date.now();
-  const due = !entry?.fetchedAt || now - entry.fetchedAt >= REFRESH_MS;
+  const due = entry?.receivedAt === undefined || now - entry.receivedAt >= REFRESH_MS;
   const backingOff = entry?.failedAt !== undefined && now - entry.failedAt < RETRY_MS;
   if (!document.hidden && due && !backingOff) {
     void load(path);

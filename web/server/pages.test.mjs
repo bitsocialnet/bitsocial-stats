@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { loadStaticFiles } from "./static-files.mjs";
 import { after, before, test } from "node:test";
 import { createServer as createViteServer } from "vite";
@@ -13,7 +14,7 @@ let vite;
 let renderPage;
 before(async () => {
   vite = await createViteServer({
-    configFile: new URL("../vite.config.ts", import.meta.url).pathname,
+    configFile: fileURLToPath(new URL("../vite.config.ts", import.meta.url)),
     server: { middlewareMode: true, hmr: false },
     appType: "custom",
   });
