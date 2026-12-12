@@ -1,3 +1,4 @@
+import { BusiestCommunities } from "@/components/busiest-communities";
 import { ClientCard } from "@/components/client-card";
 import { CommunityTicks } from "@/components/community-ticks";
 import { Delta, KpiBand } from "@/components/kpi-band";
@@ -136,6 +137,7 @@ export function NetworkPage({ result, range }: { result: StatsResult<Overview>; 
         ))}
       </div>
       <NetworkActivity data={data} />
+      <BusiestCommunities data={data} range={range} />
       <PeerNetwork data={data} />
       <ServicesSection data={data} />
     </div>

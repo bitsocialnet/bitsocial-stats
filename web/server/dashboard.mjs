@@ -76,6 +76,30 @@ const sumKnown = (values) =>
     ? values.reduce((total, value) => total + (value ?? 0), 0)
     : null;
 
+// Only include communities that reported activity in this pass. Missing counts are not zeros.
+const busiestCommunities = (documents, clients, rangeKey) => {
+  const reported = clients.flatMap(({ id }) => {
+    const view = documents.get(documentKey.client(id, rangeKey));
+    return (view?.communities ?? [])
+      .filter(({ postsLastDay }) => postsLastDay !== null)
+      .map(({ address, title, nsfw, postsLastDay, currentUsers }) => ({
+        clientId: id,
+        address,
+        title,
+        nsfw,
+        postsLastDay,
+        currentUsers,
+      }));
+  });
+  return {
+    reporting: reported.length,
+    rows: reported
+      .filter(({ postsLastDay }) => postsLastDay > 0)
+      .sort((a, b) => b.postsLastDay - a.postsLastDay)
+      .slice(0, 5),
+  };
+};
+
 const hostOf = (url) => {
   try {
     return new URL(url).host;
@@ -671,6 +695,11 @@ export const createDashboard = ({ prometheus, monitoring, clients, communityList
     }
     // Keeps only what this pass read, so histories of grids that have moved on are dropped.
     histories = await source.answeredHistories();
+    // Reuse this pass's client snapshots. The network page never needs to fetch client views.
+    for (const rangeKey of Object.keys(RANGES)) {
+      const summary = built.get(documentKey.overview(rangeKey));
+      if (summary) summary.busiest = busiestCommunities(built, clients, rangeKey);
+    }
     return { documents: built, errors };
   };
 

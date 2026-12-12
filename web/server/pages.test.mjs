@@ -75,6 +75,30 @@ test("serves useful network and client HTML with native range links and readable
   assert.equal(server.dashboard.passes, 1, "visits must only read scheduled snapshots");
 });
 
+test("network activity has linked community rankings and dated highs only for complete samples", async (t) => {
+  const server = await startServer(t);
+  const html = await (await server.get("/?range=7d")).text();
+  assert.match(html, /Busiest communities/);
+  assert.match(html, /href="\/5chan\?range=7d&amp;community=biz.bso#communities"/);
+  assert.match(html, /href="\/seedit\?range=7d&amp;community=askseedit.bso#communities"/);
+  const initial = bootstrap(html);
+  const summary = initial.documents["/api/v1/overview?range=7d"];
+  summary.busiest = { reporting: 0, rows: [] };
+  const [first, second] = summary.clients;
+  first.series.postsLastDay = [2, 9, 7];
+  second.series.postsLastDay = [2, null, 8];
+  first.series.currentUsers = [1, 1, 1];
+  second.series.currentUsers = [null, 1, 1];
+  const changed = renderPage(initial);
+  const when = new Date((summary.range.start + 2 * summary.range.step) * 1000).toISOString();
+  assert.doesNotMatch(changed, /Busiest communities/);
+  assert.equal((changed.match(/Chart high/g) ?? []).length, 1);
+  assert.match(changed, /Chart high <span[^>]*>15<\/span>/);
+  assert.ok(changed.includes(`dateTime="${when}"`));
+  first.series.postsLastDay[1] = 900;
+  assert.doesNotMatch(renderPage(initial), /Chart high/);
+});
+
 test("community links and range links preserve drilldowns, including direct requests", async (t) => {
   const server = await startServer(t);
   const html = await (await server.get("/5chan?range=7d&community=biz.bso")).text();
