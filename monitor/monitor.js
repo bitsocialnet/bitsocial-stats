@@ -8,8 +8,8 @@ const argv = yargs(getCliArgs(process.argv)).parseSync();
 console.log({ argv });
 import fs from "fs-extra";
 import fetch from "node-fetch";
-import Debug from "debug";
-Debug.enable("bitsocial-stats-monitor:*");
+import { enableMonitorLogging } from "./lib/pkc-js/probe-logs.js";
+enableMonitorLogging();
 
 import { fetchClientCommunities } from "./lib/client-sources.js";
 import config from "./config.js";

@@ -11,6 +11,7 @@ import {
 import * as cborg from "cborg";
 import { toString as uint8ArrayToString } from "uint8arrays/to-string";
 import { kuboPubsub, pkcPubsubKuboRpc } from "./pkc-js/pkc-js.js";
+import { publishWithProbeLogs } from "./pkc-js/probe-logs.js";
 import { createPubsubSubscriptions } from "./pubsub-subscriptions.js";
 import prometheus from "./prometheus.js";
 import Debug from "debug";
@@ -98,10 +99,6 @@ const monitorCommunityPubsub = async (community, pubsubTopic, signaturePublicKey
 
   startFetchingPubsubPeers(community, pubsubTopic);
 };
-// test
-// config.monitorState = {...config.monitorState, writeFile: false}
-// monitorState.communitiesMonitoring = [{address: 'business-and-finance.eth'}]
-// monitorCommunitiesPubsub()
 
 const fetchPubsubPeers = async (community, pubsubTopic) => {
   if (!pubsubTopic) {
@@ -123,8 +120,6 @@ const fetchPubsubPeers = async (community, pubsubTopic) => {
     throw Error(`failed fetching pubsub peers for '${community.address}': ${e.message}`);
   }
 };
-// test
-// debug(await fetchPubsubPeers({address: 'business-and-finance.eth'}, '12D3KooWNMybS8JqELi38ZBX897PrjWbCrGoMKfw3bgoqzC2n1Dh'))
 
 const isFetchingPubsubPeers = {};
 const startFetchingPubsubPeers = (community, pubsubTopic) => {
@@ -242,7 +237,7 @@ const publishFakeChallengeRequest = async (community) => {
       prometheusObservePublish(community.address, stats);
     }, 2);
   });
-  await comment.publish();
+  await publishWithProbeLogs(pkcPubsubKuboRpc, comment, community.address, debug);
 };
 
 const startPublishingFakeChallengeRequests = async (community) => {
@@ -266,11 +261,6 @@ const startPublishingFakeChallengeRequests = async (community) => {
   publishFakeChallengeRequests();
   setInterval(() => publishFakeChallengeRequests(), fakeChallengeRequestsIntervalMs);
 };
-// test
-// debug(await startPublishingFakeChallengeRequests({address: 'plebmusic.eth'}))
-
-// test
-// setInterval(async () => debug(await monitorCommunityPubsub({address: 'business-and-finance.eth'}, '12D3KooWNMybS8JqELi38ZBX897PrjWbCrGoMKfw3bgoqzC2n1Dh', 'umVN3GWZtpq4ZJokGwplTbyOt5HGJ03wDHTbQ4m3rxg')), 10000)
 
 // prometheus
 const labelNames = getCommunityMetricLabelNames();
