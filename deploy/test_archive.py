@@ -4,6 +4,8 @@ import sqlite3
 import time
 import tempfile
 import unittest
+from unittest.mock import patch
+import archive
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -74,6 +76,17 @@ class ArchiveTests(unittest.TestCase):
         check_retention(self.root, self.charts, now, 6)
         with self.assertRaisesRegex(RuntimeError, "stale"):
             check_retention(self.root, self.charts, now + 4 * HOUR, 6)
+
+    def test_raw_upload_continues_when_dashboard_is_down(self):
+        with patch.object(archive, "ROOT", self.root), patch.object(archive, "Bucket"), \
+                patch.object(archive, "capture", side_effect=OSError("dashboard down")), \
+                patch.object(archive, "run_raw", return_value={}) as raw, \
+                patch("sys.argv", ["archive.py"]), patch("os.umask"):
+            with self.assertRaisesRegex(OSError, "dashboard down"):
+                archive.main()
+            raw.assert_called_once()
+            self.assertTrue((self.root / "r2-ok").exists())
+            self.assertFalse((self.root / "charts-ok").exists())
 
     def test_upload_retry_and_verified_restore(self):
         self.charts.mkdir()

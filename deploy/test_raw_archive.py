@@ -123,6 +123,18 @@ class RawHistoryTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Missing or stale"):
             self.archive()
 
+    def test_interrupted_empty_minute_does_not_block_raw_streams(self):
+        empty = self.sample("11:57")
+        empty.write_bytes(b"")
+        self.sample("11:58")
+        errors = io.StringIO()
+        with redirect_stderr(errors):
+            result = self.archive()
+        self.assertEqual(result["prometheus"], 1)
+        self.assertEqual(result["monitor"], 1)
+        self.assertIn("empty monitor", errors.getvalue())
+        self.assertEqual(unpack(self.files[HOUR_KEY])[empty.name], b"")
+
     def test_does_not_follow_history_symlinks(self):
         (self.history / "2026-12-12T11:59:00.000Z").symlink_to(self.sample("11:58"))
         with self.assertRaises(OSError):

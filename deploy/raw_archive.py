@@ -32,8 +32,13 @@ def _pack(root, upload, key, files):
                     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
                     with os.fdopen(fd, "rb") as source:
                         info = os.fstat(fd)
-                        if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
+                        if not stat.S_ISREG(info.st_mode):
                             raise ValueError(f"Invalid archive input {path}")
+                        if info.st_size == 0:
+                            if not key.startswith("raw/v1/monitor/"):
+                                raise ValueError(f"Empty Prometheus input {path}")
+                            # Preserve a torn write exactly as found, without blocking later hours.
+                            print(f"Archiving empty monitor sample {name}", file=sys.stderr)
                         entry = tarfile.TarInfo(name)
                         entry.size = info.st_size
                         archive.addfile(entry, source)

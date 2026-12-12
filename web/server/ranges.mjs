@@ -43,7 +43,10 @@ export const getTimeline = (rangeKey, nowSeconds = Date.now() / 1000) => {
 export function archiveTimeline(key, end, first) {
   const start = Math.max(first, end - ARCHIVE_DAYS[key] * 86400);
   const span = end - start;
-  const intervals = Math.min(360, Math.max(1, Math.ceil(span / 3600)));
+  // A new installation can have only the 14d grid beyond its first week.
+  // Avoid inserting an empty hour between each pair of those two-hour readings.
+  const minStep = span > 7 * 86400 ? 7200 : 3600;
+  const intervals = Math.min(360, Math.max(1, Math.floor(span / minStep)));
   const step = span / intervals;
   return { key, start, end, step, points: intervals + 1, at: end };
 }

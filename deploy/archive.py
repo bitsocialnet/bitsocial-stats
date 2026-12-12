@@ -143,16 +143,23 @@ def main():
             print("Restored chart days:", Bucket().restore(args.restore))
             return
         now = int(time.time())
-        newest = capture(ROOT, now, bootstrap=args.bootstrap)
-        atomic(ROOT / "charts-ok", f"{newest}\n".encode())
         if args.charts_only:
+            capture(ROOT, now)
             return
-        bucket = Bucket()
-        changes = sync_charts(ROOT, CHARTS, bucket.upload, now)
-        print("Verified chart revisions:", changes, flush=True)
-        summary = run_raw(ROOT, bucket.upload, now)
-        print("Verified raw archives:", summary, flush=True)
-        atomic(ROOT / "r2-ok", f"{now}\n".encode())
+        # Chart capture must still work without a reachable bucket. Conversely
+        # a web outage must not prevent offsite protection of the raw streams.
+        bucket = None
+        try:
+            newest = capture(ROOT, now, bootstrap=args.bootstrap)
+            bucket = Bucket()
+            changes = sync_charts(ROOT, CHARTS, bucket.upload, now)
+            print("Verified chart revisions:", changes, flush=True)
+            atomic(ROOT / "charts-ok", f"{newest}\n".encode())
+        finally:
+            bucket = bucket or Bucket()
+            summary = run_raw(ROOT, bucket.upload, now)
+            print("Verified raw archives:", summary, flush=True)
+            atomic(ROOT / "r2-ok", f"{now}\n".encode())
 
 
 if __name__ == "__main__":

@@ -96,3 +96,11 @@ test("a two-hour outage has the same weight as two healthy hourly intervals", as
   assert.deepEqual(service.history, [0, 1, 1, null]);
   assert.equal(service.uptime, 0.5);
 });
+
+test("two-hour bootstrap samples stay connected before a full month of history exists", async (t) => {
+  const dir = await temp(t);
+  const data = { "peers/pubsub": Array.from({ length: 24 }, (_, i) => (i % 2 === 0 ? 7 : null)) };
+  await writeFile(path.join(dir, day + ".json.gz"), gzipSync(JSON.stringify(data)));
+  const grid = (await createHistory(dir)(day + 14 * 86400)).get("all");
+  assert.deepEqual(grid.columns.get("peers/pubsub").values.slice(0, 12), Array(12).fill(7));
+});
