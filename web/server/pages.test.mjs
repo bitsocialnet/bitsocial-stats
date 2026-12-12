@@ -79,12 +79,15 @@ test("network activity has linked community rankings and dated highs only for co
   const server = await startServer(t);
   const html = await (await server.get("/?range=7d")).text();
   assert.match(html, /Busiest communities/);
+  assert.match(html, /All-time posts/);
   assert.match(html, /href="\/5chan\?range=7d&amp;community=biz.bso#communities"/);
   assert.match(html, /href="\/seedit\?range=7d&amp;community=askseedit.bso#communities"/);
   const initial = bootstrap(html);
   const summary = initial.documents["/api/v1/overview?range=7d"];
   summary.busiest = { reporting: 0, rows: [] };
   const [first, second] = summary.clients;
+  first.series.totalPosts = [10, 10, 10];
+  second.series.totalPosts = [20, 20, 20];
   first.series.postsLastDay = [2, 9, 7];
   second.series.postsLastDay = [2, null, 8];
   first.series.currentUsers = [1, 1, 1];
@@ -95,7 +98,7 @@ test("network activity has linked community rankings and dated highs only for co
   assert.equal((changed.match(/Chart high/g) ?? []).length, 1);
   assert.match(changed, /Chart high <span[^>]*>15<\/span>/);
   assert.ok(changed.includes(`dateTime="${when}"`));
-  first.series.postsLastDay[1] = 900;
+  second.series.postsLastDay[2] = null;
   assert.doesNotMatch(renderPage(initial), /Chart high/);
 });
 
