@@ -1,11 +1,13 @@
 import gzip
 import json
+import sqlite3
+import time
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from archive import Bucket, sync_charts
+from archive import Bucket, check_retention, sync_charts
 from chart_archive import DAY, HOUR, backfill, capture
 
 
@@ -42,6 +44,36 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(day["peers/pubsub"][:3], [0, 5, None])
         with self.assertRaises(RuntimeError):
             capture(self.root, DAY * 2, charts=self.charts, api=api)
+
+    def test_bootstrap_retains_two_hour_weights_only_outside_hourly_coverage(self):
+        def api(route, interval):
+            coarse = interval == "14d"
+            return dict(services=[dict(id="test", history=[0, 0, 0] if coarse else [1, 1, 1])],
+                        routers=[], nameResolvers=[], gateways=[], pubsubProviders=[],
+                        clients=[], peers={"series": {}},
+                        range={"start": DAY if coarse else DAY + 2 * HOUR,
+                               "end": DAY + 4 * HOUR, "step": 2 * HOUR if coarse else HOUR})
+        capture(self.root, DAY + 4 * HOUR, charts=self.charts, api=api,
+                monitor=self.root, bootstrap=True)
+        day = json.loads(gzip.decompress((self.charts / f"{DAY}.json.gz").read_bytes()))
+        self.assertEqual(day["status/services/test"][:4], [0, None, 1, 1])
+        self.assertEqual(day["hours/status/services/test"][:4], [2, None, None, None])
+
+    def test_pruning_requires_fresh_remote_success_and_verified_hours(self):
+        self.charts.mkdir()
+        now = int(time.time()) + 8 * DAY
+        (self.root / "r2-ok").write_text(str(now))
+        (self.charts / "2026-11-11T00:59:50.000Z").touch()
+        db = sqlite3.connect(self.root / "raw-receipts.sqlite3")
+        db.execute("CREATE TABLE verified (key TEXT, stream TEXT)")
+        with self.assertRaisesRegex(RuntimeError, "no receipt"):
+            check_retention(self.root, self.charts, now, 6)
+        db.execute("INSERT INTO verified VALUES ('raw/v1/monitor/2026/11/11/00.tar.zst','monitor')")
+        db.commit()
+        db.close()
+        check_retention(self.root, self.charts, now, 6)
+        with self.assertRaisesRegex(RuntimeError, "stale"):
+            check_retention(self.root, self.charts, now + 4 * HOUR, 6)
 
     def test_upload_retry_and_verified_restore(self):
         self.charts.mkdir()

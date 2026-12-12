@@ -7,12 +7,13 @@ import hashlib
 import json
 import os
 import re
+import sqlite3
 import time
 from contextlib import closing
 from pathlib import Path
 
 from chart_archive import CHARTS, atomic, capture
-from raw_archive import run_raw
+from raw_archive import HOUR, MONITOR, run_raw
 
 ROOT = Path("/var/lib/bitsocial-stats-archive")
 
@@ -105,9 +106,28 @@ def sync_charts(root, charts, upload, now):
     return changed
 
 
+def check_retention(root, monitor, now, days):
+    """Fail closed before the host's existing daily find -mtime +N cleanup."""
+    verified = int((root / "r2-ok").read_text())
+    if days < 6 or not 0 <= now - verified <= 3 * HOUR:
+        raise RuntimeError("Retention paused: invalid window or stale archive")
+    with closing(sqlite3.connect(f"file:{root}/raw-receipts.sqlite3?mode=ro", uri=True)) as db:
+        hours = {row[0] for row in db.execute("SELECT key FROM verified WHERE stream='monitor'")}
+    # Check an extra day so the set remains covered while the prune command starts.
+    for path in monitor.iterdir():
+        if path.stat().st_mtime > now - days * 86400:
+            continue
+        if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", path.name):
+            raise RuntimeError("Retention paused: unexpected input")
+        hour = path.name[:13].replace("-", "/").replace("T", "/")
+        if f"raw/v1/monitor/{hour}.tar.zst" not in hours:
+            raise RuntimeError(f"Retention paused: no receipt for {hour}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--check-retention", action="store_true", help="guard the host prune job")
     modes.add_argument("--restore", type=Path, help="recover chart files into an empty directory")
     modes.add_argument("--bootstrap", action="store_true", help="include older monitor samples")
     modes.add_argument("--charts-only", action="store_true", help="local chart refresh without R2")
@@ -116,6 +136,9 @@ def main():
     ROOT.mkdir(exist_ok=True)
     with (ROOT / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.check_retention:
+            check_retention(ROOT, MONITOR, int(time.time()), int(os.environ["RETENTION_DAYS"]))
+            return
         if args.restore:
             print("Restored chart days:", Bucket().restore(args.restore))
             return

@@ -119,20 +119,32 @@ def capture(root, now, *, charts=CHARTS, api=read_api, monitor=MONITOR, bootstra
     charts.mkdir(parents=True, exist_ok=True)
     days = {}
 
-    def record(samples):
+    def record(samples, hours=1):
         newest = 0
         for stamp, key, value in samples:
             day = stamp // DAY * DAY
             if day not in days:
                 path = charts / f"{day}.json.gz"
                 days[day] = json.loads(gzip.decompress(path.read_bytes())) if path.exists() else {}
-            days[day].setdefault(key, [None] * 24)[(stamp - day) // HOUR] = value
+            slot = (stamp - day) // HOUR
+            columns = days[day]
+            columns.setdefault(key, [None] * 24)[slot] = value
+            # Older availability averages span two hours. A finer observation
+            # supersedes only the matching sample, including its weight.
+            if key.startswith("status/") or key.endswith("/online"):
+                weights = "hours/" + key
+                if hours != 1:
+                    columns.setdefault(weights, [None] * 24)[slot] = hours
+                elif weights in columns:
+                    columns[weights][slot] = None
+                    if not any(columns[weights]):
+                        del columns[weights]
             newest = max(newest, stamp)
         return newest
 
     if bootstrap:
         record(backfill((monitor, root / "bootstrap/monitor"), now // HOUR * HOUR))
-        record(series(api, "14d"))
+        record(series(api, "14d"), hours=2)
     newest = record(series(api, "7d"))
     if newest < now - 3 * HOUR:
         raise RuntimeError("Missing or stale chart source")

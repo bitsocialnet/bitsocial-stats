@@ -165,6 +165,12 @@ charts were available. Older monitor data cannot establish availability. Chart r
 is read back and compared by SHA-256 before recording success. Raw data includes internal diagnostics,
 so never expose the bucket. No remote expiration or deletion is performed by the job.
 
+On the production host the existing daily monitor pruning service uses
+`/etc/systemd/system/bitsocial-stats-monitor-history-prune.service.d/verified-retention.conf`
+from this directory. Install this drop-in only after a verified initial run. It retains seven
+complete days locally and blocks pruning when the R2 heartbeat is stale or a candidate hour
+has no verified receipt. Prometheus still keeps 15 days.
+
 Check `journalctl -u bitsocial-stats-archive` and the timestamps in `charts-ok` (last closed sample)
 and `r2-ok` (last verified job) under `/var/lib/bitsocial-stats-archive`. Retry with
 `systemctl start bitsocial-stats-archive`. Local capture continues before the remote step if R2 is

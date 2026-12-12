@@ -80,3 +80,19 @@ test("blank installs fall back to actual short history and corrupt files fail cl
   await writeFile(path.join(dir, day - 86400 + ".json.gz"), gzipSync('{"peers/pubsub":[1]}'));
   await assert.rejects(read(day), /Invalid chart archive/);
 });
+
+test("a two-hour outage has the same weight as two healthy hourly intervals", async (t) => {
+  const dir = await temp(t);
+  const data = {
+    "status/services/fixture-service": values(0, 1, 1),
+    "hours/status/services/fixture-service": values(2),
+  };
+  await writeFile(path.join(dir, day + ".json.gz"), gzipSync(JSON.stringify(data)));
+  const now = day + 3 * 3600;
+  const { documents } = await createFixtureDashboard().documents(now);
+  documents.get("overview:7d").services[0].history.fill(null);
+  addArchiveViews(documents, await createHistory(dir)(now));
+  const service = documents.get("overview:all").services[0];
+  assert.deepEqual(service.history, [0, 1, 1, null]);
+  assert.equal(service.uptime, 0.5);
+});

@@ -33,6 +33,7 @@ function accumulate({ timeline, columns }, day, data) {
   const { start, end, step, points } = timeline;
   if (day + 86400 <= start) return;
   for (const [key, values] of Object.entries(data)) {
+    if (key.startsWith("hours/")) continue;
     const status = key.startsWith("status/") || key.endsWith("/online");
     if (!columns.has(key)) {
       columns.set(key, {
@@ -47,8 +48,9 @@ function accumulate({ timeline, columns }, day, data) {
       if (time < start || time >= end || value === null) continue;
       const index = Math.min(points - 1, Math.ceil((time - start) / step));
       if (status) {
-        column.counts[index]++;
-        column.values[index] = (column.values[index] ?? 0) + value;
+        const hours = data["hours/" + key]?.[i] ?? 1;
+        column.counts[index] += hours;
+        column.values[index] = (column.values[index] ?? 0) + value * hours;
       } else {
         column.values[index] = value;
       }
