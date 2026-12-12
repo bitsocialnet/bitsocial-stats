@@ -1,4 +1,4 @@
-import type { RangeKey, Series } from "@/lib/types";
+import { RECENT_RANGES, type RangeInfo, type RangeKey, type Series } from "@/lib/types";
 
 const integer = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -61,16 +61,33 @@ export const formatAge = (seconds: number | null | undefined) => {
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" });
+const yearFormat = new Intl.DateTimeFormat(undefined, { year: "numeric" });
+const dateFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+});
 const dayTimeFormat = new Intl.DateTimeFormat(undefined, {
+  year: "numeric",
   month: "short",
   day: "numeric",
   hour: "2-digit",
   minute: "2-digit",
 });
 
-/** Axis tick label for a timestamp in seconds. */
-export const formatTick = (seconds: number, range: RangeKey) =>
-  (range === "7d" || range === "14d" ? dayFormat : timeFormat).format(new Date(seconds * 1000));
+/** Format the span actually on screen. Even "5y" can cover just a few weeks of history. */
+export const formatTick = (seconds: number, range: RangeInfo) => {
+  const days = (range.end - range.start) / 86_400;
+  const format =
+    days <= 1 ? timeFormat : days <= 120 ? dayFormat : days < 1095 ? monthFormat : yearFormat;
+  return format.format(seconds * 1000);
+};
+
+export const formatDateUTC = (seconds: number) => dateFormat.format(seconds * 1000);
+
+export const isArchiveRange = (key: RangeKey) => !RECENT_RANGES.some((recent) => key === recent);
 
 /** Full timestamp for tooltips. */
 export const formatMoment = (seconds: number) => dayTimeFormat.format(new Date(seconds * 1000));
@@ -80,7 +97,17 @@ export const RANGE_LABELS: Record<RangeKey, string> = {
   "24h": "24 hours",
   "7d": "7 days",
   "14d": "14 days",
+  "30d": "30 days",
+  "90d": "90 days",
+  "1y": "1 year",
+  "5y": "5 years",
+  all: "All time",
 };
+
+export const changePeriod = (range: RangeInfo) =>
+  isArchiveRange(range.key)
+    ? `since ${formatDateUTC(range.start)}`
+    : `in the last ${RANGE_LABELS[range.key]}`;
 
 const regionNames =
   typeof Intl.DisplayNames === "function"
@@ -107,13 +134,11 @@ export const lastKnown = (values: Series) => {
   return null;
 };
 
-export const firstKnown = (values: Series) => values.find((value) => value !== null) ?? null;
-
-/** Change from the first to the last known value of a series, as a share of the first. */
+/** Only compare the stated endpoints. A missing baseline is not a zero or a later sample. */
 export const relativeChange = (values: Series) => {
-  const first = firstKnown(values);
-  const last = lastKnown(values);
-  if (first === null || last === null || first === 0) {
+  const first = values[0];
+  const last = values.at(-1);
+  if (values.length < 2 || !first || last == null) {
     return null;
   }
   return (last - first) / first;

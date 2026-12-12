@@ -1,6 +1,6 @@
 ## Bitsocial Stats dashboard
 
-The public dashboard at `https://stats.bitsocial.net/`: a Network overview at `/` and one view per client at `/5chan` and `/seedit`, each with a 6 hour to 14 day range (`?range=`). It replaced the Grafana shared dashboards as the public surface; Grafana still runs on the VPS for operators.
+The public dashboard at `https://stats.bitsocial.net/`: a Network overview at `/` and one view per client at `/5chan` and `/seedit`, each with a 6 hour to all-time range (`?range=`). It replaced the Grafana shared dashboards as the public surface; Grafana still runs on the VPS for operators.
 
 ### How it fits together
 
@@ -18,7 +18,7 @@ The public dashboard at `https://stats.bitsocial.net/`: a Network overview at `/
 | `GET /api/v1/5chan/stats`                                 | The same boards without their threads, for the 5chan home page's Stats box                                   |
 | `GET /api/v1/seedit/communities`                          | Every Seedit default community's record time and most popular post, for Seedit's home page (see below)       |
 
-Ranges are `6h`, `24h` (default), `7d` and `14d`. Series share the response's `range.start` and `range.step`; availability values are the share of each step a check passed.
+Ranges are `6h`, `24h` (default), `7d`, `14d`, `30d`, `90d`, `1y`, `5y` and `all`. The last five use [archived hourly charts](../deploy/README.md#long-term-history) clipped to available history, with the live value at the end. The server samples rolling counts and averages observed availability in at most 361 points. An installation without a local archive shows the available 14-day grid for longer requests. Series share the response's `range.start` and `range.step`; availability values are the share of each step a check passed.
 
 The old Grafana shared-dashboard URLs (`/public-dashboards/<token>`) redirect to the matching view.
 

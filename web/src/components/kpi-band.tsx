@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
-import { formatPercent } from "@/lib/format";
+import { changePeriod } from "@/lib/format";
+import type { RangeInfo } from "@/lib/types";
 
 export interface Kpi {
   label: string;
@@ -49,19 +50,25 @@ export function KpiBand({ items }: { items: Kpi[] }) {
   );
 }
 
+// Growth over a long history can exceed 100%, unlike a share such as uptime.
+const growthPercent = new Intl.NumberFormat("en-US", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+
 /** Signed change since the start of the range; green when the move is good news. */
-export function Delta({ change, rangeLabel }: { change: number | null; rangeLabel: string }) {
+export function Delta({ change, range }: { change: number | null; range: RangeInfo }) {
   if (change === null) {
-    return <span>No earlier data in the last {rangeLabel}</span>;
+    return <span>No comparison available</span>;
   }
   const flat = Math.abs(change) < 0.0005;
   const up = change > 0;
   return (
     <span>
       <span className={flat ? "text-ink-2" : up ? "text-up" : "text-down"}>
-        {flat ? "±0%" : `${up ? "▲" : "▼"} ${formatPercent(Math.abs(change))}`}
+        {flat ? "±0%" : `${up ? "▲" : "▼"} ${growthPercent.format(Math.abs(change))}`}
       </span>{" "}
-      vs {rangeLabel} ago
+      {changePeriod(range)}
     </span>
   );
 }

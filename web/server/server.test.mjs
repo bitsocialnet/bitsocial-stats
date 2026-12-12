@@ -182,7 +182,7 @@ test("rejects unknown ranges, clients, communities and paths", async (t) => {
   const server = await startServer();
   t.after(server.close);
 
-  assert.equal((await server.get("/api/v1/overview?range=30d")).status, 400);
+  assert.equal((await server.get("/api/v1/overview?range=13y")).status, 400);
   assert.equal((await server.get("/api/v1/clients/lainchan")).status, 404);
   assert.equal((await server.get("/api/v1/clients/5chan/communities/other.bso")).status, 404);
   assert.equal((await server.get("/api/v1/clients/5chan/communities/%E0%A4%A")).status, 404);

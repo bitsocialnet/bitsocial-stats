@@ -1,18 +1,17 @@
 import { OfTotal, Panel, Section } from "@/components/primitives";
 import { StatusList } from "@/components/status-list";
-import { RANGE_LABELS, formatPercent } from "@/lib/format";
+import { formatPercent } from "@/lib/format";
 import type { Overview } from "@/lib/types";
 
 /** Bitsocial services, client infrastructure and the gateway-mode fallback providers. */
 export function ServicesSection({ data }: { data: Overview }) {
   const { network } = data;
-  const rangeLabel = RANGE_LABELS[data.range.key];
 
   return (
     <Section
       id="services"
       title="Services and infrastructure"
-      description={`Each bar covers the last ${rangeLabel}: green while a check passes, amber for a partial outage, red while it fails.`}
+      description="Green means a check passed, amber a partial outage, red a failed check and gray no data."
     >
       <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         <Panel

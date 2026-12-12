@@ -7,10 +7,10 @@ const stateOf = (share: number | null): State => {
   if (share === null) {
     return "none";
   }
-  if (share >= 0.999) {
+  if (share >= 1) {
     return "up";
   }
-  return share <= 0.001 ? "down" : "partial";
+  return share <= 0 ? "down" : "partial";
 };
 
 const fills: Record<State, string> = {
@@ -53,7 +53,11 @@ export function HistoryStrip({ history, range, label, className = "h-2.5" }: His
       runs.push({ state, from: index, to: index, worst: share });
     }
   });
-  const downRuns = runs.filter((run) => run.state === "down" || run.state === "partial").length;
+  const hasOutage = runs.some((run) => run.state === "down" || run.state === "partial");
+  const hasGaps = runs.some((run) => run.state === "none");
+  const summary = runs.every((run) => run.state === "none")
+    ? "No data"
+    : `${hasOutage ? "Outages detected" : "No recorded outages"}${hasGaps ? ", partial coverage" : ""}`;
 
   return (
     <svg
@@ -61,7 +65,7 @@ export function HistoryStrip({ history, range, label, className = "h-2.5" }: His
       preserveAspectRatio="none"
       className={`block w-full overflow-hidden rounded-[3px] ${className}`}
       role="img"
-      aria-label={`${label}: ${downRuns === 0 ? "no outages" : `${downRuns} outage${downRuns === 1 ? "" : "s"}`} in this range`}
+      aria-label={`${label}: ${summary} in this range`}
     >
       {runs.map((run) => (
         <rect

@@ -5,7 +5,8 @@ import {
   metric,
   whenSuccessful,
 } from "../../shared/stats-queries.mjs";
-import { RANGES, getTimeline } from "./ranges.mjs";
+import { addArchiveViews } from "./history.mjs";
+import { RECENT_RANGES, getTimeline } from "./ranges.mjs";
 
 // Builds the JSON documents behind the dashboard views. Every PromQL expression is fixed here,
 // and the server builds every document on its own schedule rather than per visitor.
@@ -225,7 +226,7 @@ const statusRows = ({ items, up, history, latency, extra = () => ({}) }, timelin
     };
   });
 
-export const createDashboard = ({ prometheus, monitoring, clients, communityLists }) => {
+export const createDashboard = ({ prometheus, monitoring, clients, communityLists, history }) => {
   const infra = infrastructureQueries(monitoring);
   const clientById = new Map(clients.map((client) => [client.id, client]));
 
@@ -652,7 +653,7 @@ export const createDashboard = ({ prometheus, monitoring, clients, communityList
         errors.push(`${label}: ${error.message}`);
       }
     };
-    for (const rangeKey of Object.keys(RANGES)) {
+    for (const rangeKey of Object.keys(RECENT_RANGES)) {
       const timeline = getTimeline(rangeKey, nowSeconds);
       await add(`overview ${rangeKey}`, async () => [
         [documentKey.overview(rangeKey), await overview(timeline, source)],
@@ -671,6 +672,13 @@ export const createDashboard = ({ prometheus, monitoring, clients, communityList
     }
     // Keeps only what this pass read, so histories of grids that have moved on are dropped.
     histories = await source.answeredHistories();
+    if (history) {
+      try {
+        addArchiveViews(built, await history(nowSeconds));
+      } catch (error) {
+        errors.push(`archive: ${error.message}`);
+      }
+    }
     return { documents: built, errors };
   };
 

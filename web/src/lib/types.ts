@@ -1,6 +1,8 @@
 // Shapes of the JSON documents served by server/dashboard.mjs.
 
-export type RangeKey = "6h" | "24h" | "7d" | "14d";
+export const RECENT_RANGES = ["6h", "24h", "7d", "14d"] as const;
+export const RANGE_KEYS = [...RECENT_RANGES, "30d", "90d", "1y", "5y", "all"] as const;
+export type RangeKey = (typeof RANGE_KEYS)[number];
 
 /** Values on the shared timeline: index i is at `range.start + i * range.step` seconds. */
 export type Series = (number | null)[];
@@ -18,7 +20,7 @@ export interface StatusRow {
   url: string;
   /** 1 up, 0 down, null when the monitor has no data. */
   up: number | null;
-  /** Share of the range the check passed. */
+  /** Share of observed time the check passed. Gaps do not count as downtime. */
   uptime: number | null;
   /** Seconds the latest successful check took. */
   latency: number | null;
