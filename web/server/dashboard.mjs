@@ -6,7 +6,7 @@ import {
   whenSuccessful,
 } from "../../shared/stats-queries.mjs";
 import { addArchiveViews } from "./history.mjs";
-import { RECENT_RANGES, getTimeline } from "./ranges.mjs";
+import { RANGES, RECENT_RANGES, getTimeline } from "./ranges.mjs";
 
 // Builds the JSON documents behind the dashboard views. Every PromQL expression is fixed here,
 // and the server builds every document on its own schedule rather than per visitor.
@@ -76,6 +76,30 @@ const sumKnown = (values) =>
   values.some((value) => value !== null)
     ? values.reduce((total, value) => total + (value ?? 0), 0)
     : null;
+
+// Only include communities that reported activity in this pass. Missing counts are not zeros.
+const busiestCommunities = (documents, clients, rangeKey) => {
+  const reported = clients.flatMap(({ id }) => {
+    const view = documents.get(documentKey.client(id, rangeKey));
+    return (view?.communities ?? [])
+      .filter(({ postsLastDay }) => postsLastDay !== null)
+      .map(({ address, title, nsfw, postsLastDay, currentUsers }) => ({
+        clientId: id,
+        address,
+        title,
+        nsfw,
+        postsLastDay,
+        currentUsers,
+      }));
+  });
+  return {
+    reporting: reported.length,
+    rows: reported
+      .filter(({ postsLastDay }) => postsLastDay > 0)
+      .sort((a, b) => b.postsLastDay - a.postsLastDay)
+      .slice(0, 5),
+  };
+};
 
 const hostOf = (url) => {
   try {
@@ -678,6 +702,11 @@ export const createDashboard = ({ prometheus, monitoring, clients, communityList
       } catch (error) {
         errors.push(`archive: ${error.message}`);
       }
+    }
+    // Reuse this pass's client snapshots. The network page never needs to fetch client views.
+    for (const rangeKey of Object.keys(RANGES)) {
+      const summary = built.get(documentKey.overview(rangeKey));
+      if (summary) summary.busiest = busiestCommunities(built, clients, rangeKey);
     }
     return { documents: built, errors };
   };

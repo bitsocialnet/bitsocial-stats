@@ -71,6 +71,17 @@ export interface Overview {
   generatedAt: string;
   range: RangeInfo;
   offlineAfterSeconds: number;
+  busiest?: {
+    reporting: number;
+    rows: {
+      clientId: string;
+      address: string;
+      title?: string;
+      nsfw?: boolean;
+      postsLastDay: number;
+      currentUsers: number | null;
+    }[];
+  };
   network: {
     communitiesTotal: number;
     communitiesOnline: number | null;

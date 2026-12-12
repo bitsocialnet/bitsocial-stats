@@ -97,6 +97,16 @@ export function createFixtureDashboard({
             peers: { pubsub: 9, pubsubProviders: 2, ipnsProviders: 4, browserProviders: 1 },
           },
           clients: summaries,
+          busiest: {
+            reporting: clients.length,
+            rows: clients.map(({ id, address, title }) => ({
+              clientId: id,
+              address,
+              title,
+              postsLastDay: totals.postsLastDay,
+              currentUsers: totals.currentUsers,
+            })),
+          },
           peers: {
             series: {
               pubsub: series(9),

@@ -248,6 +248,47 @@ test("a pass builds every range and runs each shared query once", async () => {
   );
 });
 
+test("overview ranks reported 24-hour activity across clients without reordering directories", async () => {
+  const { dashboard } = createTestDashboard([
+    {
+      when: /^\(max without.*community_stats_day_post_count\{client_id="5chan".*day_reply_count/,
+      result: [
+        sample({ community_address: "biz.bso" }, 0),
+        sample({ community_address: "g.bso" }, 8),
+        sample({ community_address: "unlisted.bso" }, 1000),
+      ],
+    },
+    {
+      when: /^\(max without.*community_stats_day_post_count\{client_id="seedit".*day_reply_count/,
+      result: [sample({ community_address: "memes.bso" }, 12)],
+    },
+    {
+      when: /^max without.*community_stats_week_active_user_count\{client_id="seedit"/,
+      result: [sample({ community_address: "memes.bso" }, 5)],
+    },
+  ]);
+  const { documents } = await dashboard.documents(1_800_000_000);
+  for (const range of Object.keys(RECENT_RANGES)) {
+    const { busiest } = documents.get(`overview:${range}`);
+    assert.equal(busiest.reporting, 3);
+    assert.deepEqual(
+      busiest.rows.map(({ clientId, address, postsLastDay, currentUsers }) => [
+        clientId,
+        address,
+        postsLastDay,
+        currentUsers,
+      ]),
+      [
+        ["seedit", "memes.bso", 12, 5],
+        ["5chan", "g.bso", 8, null],
+      ],
+    );
+    assert.equal(documents.get(`client:5chan:${range}`).communities[0].address, "biz.bso");
+  }
+  const empty = await createTestDashboard([]).dashboard.documents(1_800_000_000);
+  assert.deepEqual(empty.documents.get("overview:24h").busiest, { reporting: 0, rows: [] });
+});
+
 test("a view that fails in a pass is reported while the rest build", async () => {
   const { dashboard } = createTestDashboard([
     {
