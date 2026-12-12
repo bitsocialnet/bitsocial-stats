@@ -206,8 +206,6 @@ const getCommunityIpnsFetchStats = async (ipfsGatewayUrl, communityAddress, comm
     lastCommunityIpnsUpdatedAt,
   };
 };
-// test
-// debug(await getCommunityIpnsFetchStats('https://ipfsgateway.xyz', 'plebtoken.eth', {address: 'plebtoken.eth', publicKey: 'oqb9NJrUccHpOHqfi1daakTAFup2BB7tYNbpkOcFOyE'}))
 
 // test
 // monitorIpfsGateways(); setInterval(() => monitorIpfsGateways(), 1000 * 60 * 10)

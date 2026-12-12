@@ -8,6 +8,12 @@ import { Agent as HttpsAgent } from "https";
 import { Agent as HttpAgent } from "http";
 import createPkcClient from "@pkcprotocol/pkc-js";
 import { BsoResolver } from "@bitsocial/bso-resolver";
+import Debug from "debug";
+import { probeLogger } from "./probe-logs.js";
+
+const debug = Debug("bitsocial-stats-monitor:pkc-js");
+const reportClientError = (client) => (error) =>
+  debug("%s error: %s", client, error?.message ?? String(error));
 
 // pkc-js resolves community names through resolver plugins; each client gets its own instances
 const createNameResolvers = () =>
@@ -21,23 +27,18 @@ const pkcKuboRpc = await createPkcClient({
   kuboRpcClientsOptions: [config.kuboRpcUrl],
   pubsubKuboRpcClientsOptions: [config.kuboRpcUrl],
 });
-pkcKuboRpc.on("error", (error) => {
-  // console.log(error) // upstream client errors are only useful for debugging, not production
-});
+pkcKuboRpc.on("error", reportClientError("kubo"));
 const pkcPubsubKuboRpc = await createPkcClient({
   ...config.pkcOptions,
+  logger: { instance: probeLogger },
   nameResolvers: createNameResolvers(),
   kuboRpcClientsOptions: [pubsubKuboRpcUrl],
   pubsubKuboRpcClientsOptions: [pubsubKuboRpcUrl],
 });
-pkcPubsubKuboRpc.on("error", (error) => {
-  // console.log(error) // upstream client errors are only useful for debugging, not production
-});
+pkcPubsubKuboRpc.on("error", reportClientError("pubsub"));
 
 const pkc = await createPkcClient({ ...config.pkcOptions, nameResolvers: createNameResolvers() });
-pkc.on("error", (error) => {
-  // console.log(error) // upstream client errors are only useful for debugging, not production
-});
+pkc.on("error", reportClientError("gateway"));
 
 const Agent = config.kuboRpcUrl?.startsWith("https") ? HttpsAgent : HttpAgent;
 const kubo = await createKubo({

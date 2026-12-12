@@ -19,7 +19,7 @@ The main configuration lives in [config.js](./config.js). Community monitoring i
 
 - `5chan` is enabled via the generated snapshot from the official `5chan-directories/` files, with every board each directory lists
 - `seedit` is enabled via the generated snapshot from `seedit-default-subscriptions.json`
-- community labels are the public `.bso` addresses from those lists; the monitor resolves them to public keys with the BSO resolver
+- community labels are the public `.bso` names from those lists. The monitor resolves them to public keys through the BSIP-13 registry on Ethereum mainnet
 - future clients can be added through `monitoring.clients`
 - container deployments can override the local Kubo RPC endpoints with `BITSOCIAL_STATS_KUBO_RPC_URL` and `BITSOCIAL_STATS_PUBSUB_KUBO_RPC_URL`
 
@@ -32,6 +32,11 @@ The API listens on port `3000` by default:
 While it monitors community IPNS records, the monitor also writes every 5chan board's record time, stats and most popular threads to `exports/5chan-boards.json` once a minute, which the stats dashboard server serves at `/api/v1/5chan/boards` and `/api/v1/5chan/stats` (see [`../web/README.md`](../web/README.md#5chan-boards-provider)). Likewise it writes every Seedit community's record time and most popular post to `exports/seedit-communities.json`, served at `/api/v1/seedit/communities` (see [`../web/README.md`](../web/README.md#seedit-communities-provider)).
 
 ### Service probes and alerts
+
+The pubsub client prints PKC comment and publication logs to stderr for every challenge probe.
+For a failed probe, look for `pkc-js logs` and the community name in the monitor container logs.
+The monitor includes up to five recent lines matching the probe's signature. A failure before
+signing has no matching lines. These diagnostics stay out of dashboard snapshots and Telegram.
 
 `monitoring.serviceProbes` contains HTTP checks that need stricter behavior than the basic webpage
 HTML probes. The newsletter checks verify the public root page, CORS preflight, and a non-mutating

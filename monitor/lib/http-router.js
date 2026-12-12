@@ -210,8 +210,6 @@ const getCommunityIpnsGetProvidersFetchStats = async (
     lastCommunityIpnsGetProvidersFetchProviderCount,
   };
 };
-// test
-// debug(await getCommunityIpnsGetProvidersFetchStats('https://peers.pleb.bot', 'plebtoken.eth', {address: 'plebtoken.eth', publicKey: 'oqb9NJrUccHpOHqfi1daakTAFup2BB7tYNbpkOcFOyE'}))
 
 // test
 // monitorHttpRouters(); setInterval(() => monitorHttpRouters(), 1000 * 60 * 10)

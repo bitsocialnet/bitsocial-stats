@@ -231,10 +231,6 @@ export const monitorCommunitiesIpns = async ({ fiveChanBoards, seeditCommunities
     })();
   }
 };
-// test
-// config.monitorState = {...config.monitorState, writeFile: false}
-// monitorState.communitiesMonitoring = [{address: 'business-and-finance.eth'}]
-// monitorCommunitiesIpns()
 
 // prometheus
 const labelNames = getCommunityMetricLabelNames();

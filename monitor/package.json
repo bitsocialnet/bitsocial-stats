@@ -19,7 +19,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@bitsocial/bso-resolver": "0.0.10",
+    "@bitsocial/bso-resolver": "0.2.0",
     "@chainsafe/libp2p-noise": "17.0.0",
     "@chainsafe/libp2p-yamux": "8.0.1",
     "@helia/block-brokers": "5.2.4",
@@ -30,6 +30,7 @@
     "@libp2p/websockets": "10.1.21",
     "@multiformats/multiaddr": "12.5.1",
     "@pkcprotocol/pkc-js": "0.0.172",
+    "@pkcprotocol/pkc-logger": "0.3.1",
     "@xhmikosr/decompress": "11.1.4",
     "cborg": "1.9.6",
     "debug": "4.3.7",

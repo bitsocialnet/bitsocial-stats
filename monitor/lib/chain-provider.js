@@ -5,6 +5,7 @@ import prometheus from "./prometheus.js";
 import PeerId from "peer-id";
 import Debug from "debug";
 import { BsoResolver } from "@bitsocial/bso-resolver";
+import { resolveBsoRecord } from "./community-addresses.js";
 const debug = Debug("bitsocial-stats-monitor:chain-provider");
 
 // one resolver per monitored provider, unbatched so each probe times its own eth_call
@@ -17,7 +18,7 @@ const resolve = (name, chainProviderUrl) => {
       batch: false,
     });
   }
-  return resolvers[chainProviderUrl].resolve({ name });
+  return resolveBsoRecord(resolvers[chainProviderUrl], name);
 };
 
 const initChainProviderMonitorState = (chainProviderUrl) => {
