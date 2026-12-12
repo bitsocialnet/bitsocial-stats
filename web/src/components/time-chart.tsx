@@ -41,16 +41,29 @@ const niceMax = (max: number, integer: boolean) => {
   return integer ? Math.max(2, Math.ceil(value)) : value;
 };
 
-const TICK_INTERVALS: Record<RangeInfo["key"], { hours?: number; days?: number }> = {
+const TICK_INTERVALS: Partial<Record<RangeInfo["key"], { hours?: number; days?: number }>> = {
   "6h": { hours: 1 },
   "24h": { hours: 6 },
   "7d": { days: 2 },
   "14d": { days: 3 },
 };
 
-// Tick times aligned to local clock boundaries (every 6 hours, every other midnight, ...).
+// A long range can cover anything from weeks to decades. Pick three actual sample timestamps so
+// full month/year labels also fit narrow charts, without stepping through every past day.
 const timeTicks = (range: RangeInfo) => {
-  const { hours, days } = TICK_INTERVALS[range.key];
+  const interval = TICK_INTERVALS[range.key];
+  if (!interval) {
+    const steps = (range.end - range.start) / range.step;
+    return [
+      ...new Set(
+        [0.15, 0.5, 0.85].map(
+          (fraction) => range.start + Math.round(steps * fraction) * range.step,
+        ),
+      ),
+    ];
+  }
+  // Recent ranges keep their ticks aligned to local clock boundaries.
+  const { hours, days } = interval;
   const cursor = new Date(range.start * 1000);
   cursor.setMinutes(0, 0, 0);
   if (days) {
@@ -98,13 +111,15 @@ interface Scale {
 }
 
 /**
- * The bottom and top of every series at every index. Stacked series sit on the ones before them;
- * an index where no series has a value stays a gap in all of them.
+ * The top edge of a stack represents the total, which is unknown if any component is missing.
+ * Independent lines keep their own gaps.
  */
 const stackSeries = (series: ChartSeries[], stacked: boolean) => {
   const points = series[0]?.values.length ?? 0;
   const defined = Array.from({ length: points }, (_, index) =>
-    series.some(({ values }) => values[index] !== null),
+    stacked
+      ? series.every(({ values }) => values[index] !== null)
+      : series.some(({ values }) => values[index] !== null),
   );
   const tops: Series[] = [];
   const bottoms: Series[] = [];
@@ -217,7 +232,7 @@ function TimeAxis({ range }: { range: RangeInfo }) {
           className="tabular absolute -translate-x-1/2 whitespace-nowrap text-[11px] leading-none text-ink-3"
           style={{ left: `${((seconds - range.start) / span) * 100}%` }}
         >
-          {formatTick(seconds, range.key)}
+          {formatTick(seconds, range)}
         </span>
       ))}
     </div>
@@ -249,7 +264,7 @@ export function TimeChart({
   };
   const hasData = defined.some(Boolean);
   const hover =
-    hoverIndex !== null && last > 0
+    hoverIndex !== null && hoverIndex <= last && last > 0
       ? {
           index: hoverIndex,
           fraction: hoverIndex / last,

@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { LogoTile } from "@/components/primitives";
 import { useStaticRender } from "@/lib/render-context";
-import { formatAge } from "@/lib/format";
-import { RANGE_KEYS, hrefFor, onLinkClick, useLocation } from "@/lib/router";
-import type { Overview } from "@/lib/types";
+import { RANGE_LABELS, formatAge, formatDateUTC, isArchiveRange } from "@/lib/format";
+import { hrefFor, onLinkClick, useLocation } from "@/lib/router";
+import { RANGE_KEYS, type Overview, type RangeInfo } from "@/lib/types";
 import { VIEWS, type ViewDefinition } from "@/lib/views";
 
 const readout = (view: ViewDefinition, overview: Overview | undefined) => {
@@ -188,7 +188,10 @@ export function AppShell({
 export function RangePicker() {
   const { pathname, range, community } = useLocation();
   return (
-    <nav aria-label="Time range" className="flex rounded-full border border-line bg-panel p-0.5">
+    <nav
+      aria-label="Time range"
+      className="grid w-[27rem] max-w-full grid-cols-9 rounded-full border border-line bg-panel p-0.5"
+    >
       {RANGE_KEYS.map((key) => {
         const selected = key === range;
         const href = hrefFor(pathname, key, community);
@@ -196,9 +199,10 @@ export function RangePicker() {
           <a
             key={key}
             href={href}
+            aria-label={RANGE_LABELS[key]}
             aria-current={selected ? "true" : undefined}
             onClick={onLinkClick(href, { replace: true, scroll: false })}
-            className={`tabular min-w-11 rounded-full px-3 py-1.5 text-center font-display text-[13px] font-semibold uppercase transition-colors ${
+            className={`tabular rounded-full py-2.5 text-center font-display text-[13px] font-semibold uppercase transition-colors sm:py-1.5 ${
               selected ? "bg-accent-strong text-white" : "text-ink-2 hover:text-ink"
             }`}
           >
@@ -275,11 +279,13 @@ export function PageHeader({
   title,
   description,
   status,
+  timeline,
 }: {
   view?: ViewDefinition;
   title: string;
   description: ReactNode;
   status: ReactNode;
+  timeline?: RangeInfo;
 }) {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
@@ -292,10 +298,18 @@ export function PageHeader({
           <p className="mt-1 max-w-[70ch] text-sm text-ink-2">{description}</p>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-2">
         {status}
         <RangePicker />
       </div>
+      {timeline && isArchiveRange(timeline.key) && (
+        <p className="w-full text-xs leading-relaxed text-ink-2">
+          <span className="tabular font-medium text-ink">
+            Charts from {formatDateUTC(timeline.start)} to {formatDateUTC(timeline.end)} UTC
+          </span>{" "}
+          · Totals are current. Uptime excludes gaps in monitoring.
+        </p>
+      )}
     </header>
   );
 }

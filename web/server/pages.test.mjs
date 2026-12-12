@@ -53,7 +53,7 @@ const bootstrap = (html) =>
 test("serves useful network and client HTML with native range links and readable chart data", async (t) => {
   const server = await startServer(t);
   for (const route of ["/", "/index.html", "/5chan", "/seedit/"]) {
-    for (const range of ["6h", "24h", "7d", "14d"]) {
+    for (const range of ["6h", "24h", "7d", "14d", "30d", "90d", "1y", "5y", "all"]) {
       const response = await server.get(`${route}?range=${range}`);
       assert.equal(response.status, 200, `${route} ${range}`);
       const html = await response.text();
@@ -65,6 +65,7 @@ test("serves useful network and client HTML with native range links and readable
       assert.match(html, /No data/); // missing samples stay missing in chart tables
       assert.match(html, /aria-label="Time range"/);
       assert.match(html, /href="[^"]*range=14d"/);
+      assert.match(html, /href="[^"]*range=all" aria-label="All time"/);
       assert.match(html, /<time dateTime="/i);
       assert.doesNotMatch(html, /role="slider"|<button|<input/);
       assert.doesNotMatch(html, /needs JavaScript|Loading charts|Loading network stats/);
@@ -75,10 +76,71 @@ test("serves useful network and client HTML with native range links and readable
   assert.equal(server.dashboard.passes, 1, "visits must only read scheduled snapshots");
 });
 
+test("long charts use available dates, distinguish gaps and allow growth beyond 100%", async () => {
+  const dashboard = createFixtureDashboard();
+  const { documents } = await dashboard.documents();
+  const overview = documents.get("overview:14d");
+  const start = Date.UTC(2020, 0, 1) / 1000;
+  const step = 14 * 86_400;
+  const span = step * (overview.clients[0].series.postsLastDay.length - 1);
+  overview.range = { key: "all", start, end: start + span, step };
+  for (const { series } of overview.clients) {
+    series.postsLastDay[0] = 30;
+    series.postsLastDay[series.postsLastDay.length - 1] = 120;
+    series.currentUsers[0] = null;
+  }
+  overview.services[0].history.fill(null);
+  overview.services[0].uptime = null;
+  const html = renderPage({
+    location: "/?range=all",
+    documents: { "/api/v1/overview?range=all": overview },
+    fetchedAt: Date.now(),
+  });
+  const text = html.replace(/<[^>]+>/g, "");
+  assert.match(text, /Charts from Jan 1, 2020 to .* UTC/);
+  assert.match(text, /300% since Jan 1, 2020/);
+  assert.match(text, /No comparison available/);
+  assert.match(html, /Fixture service availability: No data in this range/);
+  assert.match(html, />2023<\/span>/);
+  assert.doesNotMatch(text, /all time ago|in the last all time/i);
+});
+
+test("network activity has linked community rankings and dated highs only for complete samples", async (t) => {
+  const server = await startServer(t);
+  const html = await (await server.get("/?range=7d")).text();
+  assert.match(html, /Busiest communities/);
+  assert.match(html, /All-time posts/);
+  assert.match(html, /href="\/5chan\?range=7d&amp;community=biz.bso#communities"/);
+  assert.match(html, /href="\/seedit\?range=7d&amp;community=askseedit.bso#communities"/);
+  const initial = bootstrap(html);
+  const summary = initial.documents["/api/v1/overview?range=7d"];
+  summary.busiest = { reporting: 0, rows: [] };
+  const [first, second] = summary.clients;
+  first.series.totalPosts = [10, 10, 10];
+  second.series.totalPosts = [20, 20, 20];
+  first.series.postsLastDay = [2, 9, 7];
+  second.series.postsLastDay = [2, null, 8];
+  first.series.currentUsers = [1, 1, 1];
+  second.series.currentUsers = [null, 1, 1];
+  const changed = renderPage(initial);
+  const when = new Date((summary.range.start + 2 * summary.range.step) * 1000).toISOString();
+  assert.doesNotMatch(changed, /Busiest communities/);
+  assert.equal((changed.match(/Chart high/g) ?? []).length, 1);
+  assert.match(changed, /Chart high <span[^>]*>15<\/span>/);
+  assert.ok(changed.includes(`dateTime="${when}"`));
+  second.series.postsLastDay[2] = null;
+  assert.doesNotMatch(renderPage(initial), /Chart high/);
+});
+
 test("community links and range links preserve drilldowns, including direct requests", async (t) => {
   const server = await startServer(t);
   const html = await (await server.get("/5chan?range=7d&community=biz.bso")).text();
   assert.match(html, /href="\/5chan\?range=14d&amp;community=biz.bso"/);
+  assert.match(html, /href="\/5chan\?range=all&amp;community=biz.bso"/);
+  const history = await (await server.get("/5chan?range=all&community=biz.bso")).text();
+  assert.match(history, /href="\/seedit\?range=all"/);
+  assert.match(history, /Charts from /);
+  assert.ok(bootstrap(history).documents["/api/v1/clients/5chan/communities/biz.bso?range=all"]);
   assert.match(html, /Unique addresses, all time/);
   assert.match(html, /View .*pubsub peers data/);
   assert.ok(bootstrap(html).documents["/api/v1/clients/5chan/communities/biz.bso?range=7d"]);

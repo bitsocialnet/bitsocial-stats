@@ -1,13 +1,12 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { useStaticRender } from "@/lib/render-context";
 import type { StatsRenderData } from "@/lib/render-context";
-import { RANGE_KEYS } from "@/lib/router";
+import { RECENT_RANGES } from "@/lib/types";
 
 // A small cache of API responses shared by every component. A path refreshes once a minute while
 // at least one component subscribes to it and the tab is visible; switching views or ranges
-// reuses what is already loaded. Once a view loads, its other ranges load in the background, so
-// the range picker switches without a round trip. Every response is a snapshot the server built on
-// its own schedule, so none of this adds load beyond serving it.
+// reuses what is already loaded. Prefetch only recent ranges. Long histories often cover the same
+// dates while the archive grows, so load those snapshots only when selected.
 
 const REFRESH_MS = 60_000;
 const RETRY_MS = 15_000;
@@ -99,7 +98,7 @@ const prefetchOtherRanges = async (path: string) => {
     return;
   }
   prefetchedViews.add(view);
-  for (const key of RANGE_KEYS) {
+  for (const key of RECENT_RANGES) {
     params.set("range", key);
     const sibling = `${view}?${params}`;
     if (key !== range && !entries.get(sibling)?.data) {

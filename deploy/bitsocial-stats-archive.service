@@ -1,0 +1,20 @@
+[Unit]
+Description=Archive Bitsocial dashboard history and raw metrics
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/bitsocial-stats-archive.env
+ExecStart=/usr/bin/python3 -B /srv/bitsocial-web/current/stats/deploy/archive.py
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=60%
+MemoryMax=512M
+TimeoutStartSec=2h
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bitsocial-stats-archive /var/lib/docker/volumes/deploy_bitsocial-stats-monitor-exports/_data

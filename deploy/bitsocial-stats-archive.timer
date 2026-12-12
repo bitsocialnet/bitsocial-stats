@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh Bitsocial history after each UTC hour
+
+[Timer]
+OnCalendar=*-*-* *:06:00 UTC
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

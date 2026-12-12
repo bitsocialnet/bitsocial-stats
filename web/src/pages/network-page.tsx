@@ -1,3 +1,4 @@
+import { BusiestCommunities } from "@/components/busiest-communities";
 import { ClientCard } from "@/components/client-card";
 import { CommunityTicks } from "@/components/community-ticks";
 import { Delta, KpiBand } from "@/components/kpi-band";
@@ -7,14 +8,7 @@ import { OfTotal } from "@/components/primitives";
 import { ServicesSection } from "@/components/services-section";
 import { Freshness, PageHeader } from "@/components/shell";
 import type { StatsResult } from "@/lib/api";
-import {
-  RANGE_LABELS,
-  firstKnown,
-  formatCompact,
-  formatInteger,
-  lastKnown,
-  relativeChange,
-} from "@/lib/format";
+import { changePeriod, formatCompact, formatInteger, relativeChange } from "@/lib/format";
 import type { Overview, RangeKey, Series } from "@/lib/types";
 import { LoadState } from "@/pages/load-state";
 
@@ -23,16 +17,15 @@ const sumSeries = (all: Series[]) =>
     const values = all
       .map((values) => values[index])
       .filter((value): value is number => value !== null);
-    return values.length ? values.reduce((total, value) => total + value, 0) : null;
+    return values.length === all.length ? values.reduce((total, value) => total + value, 0) : null;
   });
 
 function NetworkFigures({ data }: { data: Overview }) {
   const { network, clients } = data;
-  const rangeLabel = RANGE_LABELS[data.range.key];
   const totalSeries = sumSeries(clients.map(({ series }) => series.totalPosts));
-  const first = firstKnown(totalSeries);
-  const last = lastKnown(totalSeries);
-  const growth = first === null || last === null ? null : last - first;
+  const first = totalSeries[0];
+  const last = totalSeries.at(-1);
+  const growth = totalSeries.length < 2 || first === null || last == null ? null : last - first;
   const servicesDown = data.services.filter(({ up }) => up === 0);
   const offline =
     network.communitiesOnline === null
@@ -64,7 +57,7 @@ function NetworkFigures({ data }: { data: Overview }) {
           detail: (
             <Delta
               change={relativeChange(sumSeries(clients.map(({ series }) => series.postsLastDay)))}
-              rangeLabel={rangeLabel}
+              range={data.range}
             />
           ),
         },
@@ -74,7 +67,7 @@ function NetworkFigures({ data }: { data: Overview }) {
           detail: (
             <Delta
               change={relativeChange(sumSeries(clients.map(({ series }) => series.currentUsers)))}
-              rangeLabel={rangeLabel}
+              range={data.range}
             />
           ),
         },
@@ -84,7 +77,7 @@ function NetworkFigures({ data }: { data: Overview }) {
           detail:
             growth === null
               ? "Posts and replies, all time"
-              : `${growth >= 0 ? "+" : ""}${formatInteger(growth)} in the last ${rangeLabel}`,
+              : `${growth >= 0 ? "+" : ""}${formatInteger(growth)} ${changePeriod(data.range)}`,
         },
         {
           label: "Services up",
@@ -105,6 +98,7 @@ export function NetworkPage({ result, range }: { result: StatsResult<Overview>; 
 
   const header = (
     <PageHeader
+      timeline={data?.range}
       title="Bitsocial network"
       description={`${data?.network.communitiesTotal ?? "All"} communities across ${clientNames}, plus the services and peer-to-peer infrastructure their apps depend on.`}
       status={
@@ -136,6 +130,7 @@ export function NetworkPage({ result, range }: { result: StatsResult<Overview>; 
         ))}
       </div>
       <NetworkActivity data={data} />
+      <BusiestCommunities data={data} range={range} />
       <PeerNetwork data={data} />
       <ServicesSection data={data} />
     </div>

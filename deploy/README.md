@@ -131,3 +131,60 @@ curl -I https://bitsocial.net/stats/5chan
 ```
 
 The legacy `/stats` paths on `bitsocial.net` should return `308` redirects to the matching URLs on `stats.bitsocial.net`.
+
+### Long-term history
+
+The private archive runs once per hour on the Docker host. It needs Python 3.12, boto3
+(`python3-boto3` on Ubuntu) and `zstd`. Its service reads the monitor volume, closed Prometheus
+blocks and cached HTTP documents from the web service on loopback. No R2 credentials enter the
+containers. The existing monitor exports volume holds the small chart cache, mounted read-only
+in the web service. Only public numeric series appear in the chart files.
+
+Configure a private R2 Standard bucket without expiration and a bucket-scoped Object Read & Write
+token. Put `R2_BUCKET`, `R2_ENDPOINT` (S3 account URL), `R2_ACCESS_KEY_ID` and
+`R2_SECRET_ACCESS_KEY` in `/etc/bitsocial-stats-archive.env` (root, mode 0600). Keep this file
+outside the checkout and Docker build context. On a running deployment, as root:
+
+```sh
+cd /srv/bitsocial-web/current/stats/deploy
+install -d -m 0700 /var/lib/bitsocial-stats-archive
+install -m 0644 bitsocial-stats-archive.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+# First deployment only. Import older counters from surviving monitor files.
+systemd-run --wait --collect -p EnvironmentFile=/etc/bitsocial-stats-archive.env \
+  -p Nice=15 -p IOSchedulingClass=idle /usr/bin/python3 -B "$PWD/archive.py" --bootstrap
+systemctl enable --now bitsocial-stats-archive.timer
+```
+
+The ordinary GitHub deploy updates the Python source. Reinstall units when changing them.
+The timer runs six minutes past the hour. Chart files store the last completed hourly readings.
+The initial import also uses two-hour Prometheus charts and monitor snapshots from before hourly
+charts were available. Older monitor data cannot establish availability. Chart revisions in
+`charts/v1/` and zstd-compressed tar files in `raw/v1/monitor/` (one per completed UTC hour) and
+`raw/v1/prometheus/` (normally one per compacted 18-hour block) are write-once. Every new object
+is read back and compared by SHA-256 before recording success. Raw data includes internal diagnostics,
+so never expose the bucket. No remote expiration or deletion is performed by the job.
+
+On the production host the existing daily monitor pruning service uses
+`/etc/systemd/system/bitsocial-stats-monitor-history-prune.service.d/verified-retention.conf`
+from this directory. Install this drop-in only after a verified initial run. It retains seven
+complete days locally and blocks pruning when the R2 heartbeat is stale or a candidate hour
+has no verified receipt. Prometheus still keeps 15 days.
+
+Check `journalctl -u bitsocial-stats-archive` and the timestamps in `charts-ok` (last closed sample)
+and `r2-ok` (last verified job) under `/var/lib/bitsocial-stats-archive`. Retry with
+`systemctl start bitsocial-stats-archive`. Local capture continues before the remote step if R2 is
+unavailable. Repair failures before the shorter of the local retention windows expires.
+For a replacement VPS, restore the chart files **before** enabling the timer and avoid reusing
+receipt files from a different bucket. Run against an empty staging directory:
+
+```sh
+systemd-run --wait --collect -p EnvironmentFile=/etc/bitsocial-stats-archive.env \
+  /usr/bin/python3 -B "$PWD/archive.py" --restore /var/lib/bitsocial-stats-archive/restored
+```
+
+This checks the newest revision of each day. Install those files in the empty
+`/var/lib/docker/volumes/deploy_bitsocial-stats-monitor-exports/_data/history/` directory.
+The web server refreshes its cache automatically. To inspect raw data, extract individual objects
+with `tar --zstd -xf` in an isolated directory. Never unpack into a live Prometheus volume.
+Test locally with `python3 -B -m unittest discover -s deploy` (requires zstd).

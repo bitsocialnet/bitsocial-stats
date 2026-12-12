@@ -5,7 +5,8 @@ import {
   metric,
   whenSuccessful,
 } from "../../shared/stats-queries.mjs";
-import { RANGES, getTimeline } from "./ranges.mjs";
+import { addArchiveViews } from "./history.mjs";
+import { RANGES, RECENT_RANGES, getTimeline } from "./ranges.mjs";
 
 // Builds the JSON documents behind the dashboard views. Every PromQL expression is fixed here,
 // and the server builds every document on its own schedule rather than per visitor.
@@ -75,6 +76,30 @@ const sumKnown = (values) =>
   values.some((value) => value !== null)
     ? values.reduce((total, value) => total + (value ?? 0), 0)
     : null;
+
+// Only include communities that reported activity in this pass. Missing counts are not zeros.
+const busiestCommunities = (documents, clients, rangeKey) => {
+  const reported = clients.flatMap(({ id }) => {
+    const view = documents.get(documentKey.client(id, rangeKey));
+    return (view?.communities ?? [])
+      .filter(({ postsLastDay }) => postsLastDay !== null)
+      .map(({ address, title, nsfw, postsLastDay, currentUsers }) => ({
+        clientId: id,
+        address,
+        title,
+        nsfw,
+        postsLastDay,
+        currentUsers,
+      }));
+  });
+  return {
+    reporting: reported.length,
+    rows: reported
+      .filter(({ postsLastDay }) => postsLastDay > 0)
+      .sort((a, b) => b.postsLastDay - a.postsLastDay)
+      .slice(0, 5),
+  };
+};
 
 const hostOf = (url) => {
   try {
@@ -225,7 +250,7 @@ const statusRows = ({ items, up, history, latency, extra = () => ({}) }, timelin
     };
   });
 
-export const createDashboard = ({ prometheus, monitoring, clients, communityLists }) => {
+export const createDashboard = ({ prometheus, monitoring, clients, communityLists, history }) => {
   const infra = infrastructureQueries(monitoring);
   const clientById = new Map(clients.map((client) => [client.id, client]));
 
@@ -652,7 +677,7 @@ export const createDashboard = ({ prometheus, monitoring, clients, communityList
         errors.push(`${label}: ${error.message}`);
       }
     };
-    for (const rangeKey of Object.keys(RANGES)) {
+    for (const rangeKey of Object.keys(RECENT_RANGES)) {
       const timeline = getTimeline(rangeKey, nowSeconds);
       await add(`overview ${rangeKey}`, async () => [
         [documentKey.overview(rangeKey), await overview(timeline, source)],
@@ -671,6 +696,18 @@ export const createDashboard = ({ prometheus, monitoring, clients, communityList
     }
     // Keeps only what this pass read, so histories of grids that have moved on are dropped.
     histories = await source.answeredHistories();
+    if (history) {
+      try {
+        addArchiveViews(built, await history(nowSeconds));
+      } catch (error) {
+        errors.push(`archive: ${error.message}`);
+      }
+    }
+    // Reuse this pass's client snapshots. The network page never needs to fetch client views.
+    for (const rangeKey of Object.keys(RANGES)) {
+      const summary = built.get(documentKey.overview(rangeKey));
+      if (summary) summary.busiest = busiestCommunities(built, clients, rangeKey);
+    }
     return { documents: built, errors };
   };
 

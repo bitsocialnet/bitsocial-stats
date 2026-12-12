@@ -1,13 +1,12 @@
 import { useStaticRender } from "@/lib/render-context";
 import { useSyncExternalStore, type MouseEvent } from "react";
-import type { RangeKey } from "@/lib/types";
+import { RANGE_KEYS, type RangeKey } from "@/lib/types";
 
 // Three fixed routes and a range query parameter: history.pushState plus popstate is all the
 // routing this dashboard needs.
 
 const NAVIGATE_EVENT = "stats:navigate";
 
-export const RANGE_KEYS: RangeKey[] = ["6h", "24h", "7d", "14d"];
 export const DEFAULT_RANGE: RangeKey = "24h";
 
 const subscribe = (listener: () => void) => {

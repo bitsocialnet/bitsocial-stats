@@ -23,7 +23,9 @@ export function CommunityDetail({
   offlineAfterSeconds: number;
 }) {
   const path = `/api/v1/clients/${encodeURIComponent(client.id)}/communities/${encodeURIComponent(row.address)}?range=${range}`;
-  const { data, error } = useStats<CommunityView>(path);
+  const { data: snapshot, error, isPrevious } = useStats<CommunityView>(path);
+  // The surrounding page already shows the new range. Do not pair it with the last range's chart.
+  const data = isPrevious ? undefined : snapshot;
   const series = data?.series;
   const tint = withAlpha(color, 0.5);
   const facts = [

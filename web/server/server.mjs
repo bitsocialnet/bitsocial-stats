@@ -13,6 +13,7 @@ import {
   FIVE_CHAN_STATS_KEY,
   createFiveChanBoardsSource,
 } from "./five-chan-boards.mjs";
+import { createHistory } from "./history.mjs";
 import { renderSnapshotPage } from "./pages.mjs";
 import { createPrometheusClient } from "./prometheus.mjs";
 import { DEFAULT_RANGE, RANGES, SNAPSHOT_SECONDS } from "./ranges.mjs";
@@ -317,6 +318,10 @@ const main = async () => {
     monitoring,
     clients,
     communityLists: loadCommunityLists(monitoring.clients),
+    history: createHistory(
+      process.env.BITSOCIAL_STATS_HISTORY_DIR ??
+        path.resolve(serverDir, "../../monitor/exports/history"),
+    ),
   });
 
   // The API also runs without a built UI, behind the Vite dev server.

@@ -7,20 +7,14 @@ import { TimeChart } from "@/components/time-chart";
 import { useStaticRender } from "@/lib/render-context";
 import { useStats } from "@/lib/api";
 import { NEUTRAL, NEUTRAL_DIM, withAlpha } from "@/lib/colors";
-import {
-  RANGE_LABELS,
-  formatCompact,
-  formatInteger,
-  lastKnown,
-  relativeChange,
-} from "@/lib/format";
+import { formatCompact, formatInteger, lastKnown, relativeChange } from "@/lib/format";
 import type { ClientView, RangeKey, Series } from "@/lib/types";
 import type { ViewDefinition } from "@/lib/views";
 import { LoadState } from "@/pages/load-state";
 
 const addSeries = (left: Series, right: Series) =>
   left.map((value, index) =>
-    value === null && right[index] === null ? null : (value ?? 0) + (right[index] ?? 0),
+    value === null || right[index] === null ? null : value + right[index],
   );
 
 export function ClientPage({
@@ -44,6 +38,7 @@ export function ClientPage({
   const header = (
     <PageHeader
       view={view}
+      timeline={data?.range}
       title={view.label}
       description={
         client ? (
@@ -77,7 +72,6 @@ export function ClientPage({
   }
 
   const { totals, series } = data;
-  const rangeLabel = RANGE_LABELS[data.range.key];
   const color = view.color;
   const tint = withAlpha(color, 0.5);
   const offline =
@@ -118,14 +112,14 @@ export function ClientPage({
             detail: (
               <Delta
                 change={relativeChange(addSeries(series.posts, series.replies))}
-                rangeLabel={rangeLabel}
+                range={data.range}
               />
             ),
           },
           {
             label: "Current users",
             value: formatInteger(totals.currentUsers),
-            detail: <Delta change={relativeChange(series.activeWeek)} rangeLabel={rangeLabel} />,
+            detail: <Delta change={relativeChange(series.activeWeek)} range={data.range} />,
           },
           {
             label: "Total posts",

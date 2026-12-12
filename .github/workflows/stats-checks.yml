@@ -29,3 +29,4 @@ jobs:
       - run: corepack yarn workspace @bitsocial/stats-web test
       - run: corepack yarn workspace @bitsocial/stats-monitor test
       - run: corepack yarn build:stats-monitor
+      - run: python3 -B -m unittest discover -s deploy
