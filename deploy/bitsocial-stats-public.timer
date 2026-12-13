@@ -1,0 +1,9 @@
+[Unit]
+Description=Publish completed UTC days after hourly backup, retrying missed exports
+
+[Timer]
+OnCalendar=*-*-* *:30:00 UTC
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

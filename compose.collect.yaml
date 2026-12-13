@@ -1,0 +1,41 @@
+# Overlay for the regular stack. Run via deploy/import_history.py --live.
+services:
+  # Supply the exact version expected by start-ipfs.js even when dist.ipfs.io
+  # is unreachable. Only the local collector uses this one-shot container.
+  kubo:
+    image: ipfs/kubo:v0.32.1
+    network_mode: none
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["cp /usr/local/bin/ipfs /bin-out/ipfs.tmp && mv /bin-out/ipfs.tmp /bin-out/ipfs"]
+    volumes:
+      - stats-ipfs-bin:/bin-out
+
+  ipfs:
+    depends_on:
+      kubo:
+        condition: service_completed_successfully
+
+  monitor:
+    image: stats-archive-monitor:local
+    environment:
+      BITSOCIAL_STATS_TELEGRAM_BOT_TOKEN: ""
+      BITSOCIAL_STATS_TELEGRAM_CHAT_ID: ""
+
+  web:
+    image: stats-archive-monitor:local
+    environment:
+      BITSOCIAL_STATS_HISTORY_DIR: /data/history
+    volumes:
+      - ${STATS_ARCHIVE_DATA:-./.stats-archive}/history:/data/history:ro
+
+  history:
+    image: python:3.12-slim
+    command: python -B -u /collector/collect_history.py
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    volumes:
+      - ./deploy:/collector:ro
+      - ${STATS_ARCHIVE_DATA:-./.stats-archive}/history:/data/history

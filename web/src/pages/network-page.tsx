@@ -27,6 +27,14 @@ function NetworkFigures({ data }: { data: Overview }) {
   const last = totalSeries.at(-1);
   const growth = totalSeries.length < 2 || first === null || last == null ? null : last - first;
   const servicesDown = data.services.filter(({ up }) => up === 0);
+  const serviceDetail = () => {
+    if (network.servicesUp === null || !network.servicesTotal) return "No data";
+    if (servicesDown.length) return `Down: ${servicesDown.map(({ label }) => label).join(", ")}`;
+    if (network.servicesUp < network.servicesTotal || data.services.some(({ up }) => up === null)) {
+      return "Some checks have no data";
+    }
+    return data.archived ? "All responded" : "All responding";
+  };
   const offline =
     network.communitiesOnline === null
       ? null
@@ -43,7 +51,9 @@ function NetworkFigures({ data }: { data: Overview }) {
             offline === null
               ? "No data"
               : offline === 0
-                ? "Every listed community is reachable"
+                ? data.archived
+                  ? "All communities were online"
+                  : "Every listed community is reachable"
                 : `${offline} offline or stale for over ${data.offlineAfterSeconds / 3600} hours`,
           footer: (
             <CommunityTicks
@@ -62,7 +72,7 @@ function NetworkFigures({ data }: { data: Overview }) {
           ),
         },
         {
-          label: "Current users",
+          label: data.archived ? "Users (7d)" : "Current users",
           value: formatInteger(network.currentUsers),
           detail: (
             <Delta
@@ -82,10 +92,7 @@ function NetworkFigures({ data }: { data: Overview }) {
         {
           label: "Services up",
           value: <OfTotal value={network.servicesUp} total={network.servicesTotal} />,
-          detail:
-            servicesDown.length === 0
-              ? "All responding"
-              : `Down: ${servicesDown.map(({ label }) => label).join(", ")}`,
+          detail: serviceDetail(),
         },
       ]}
     />
@@ -99,6 +106,7 @@ export function NetworkPage({ result, range }: { result: StatsResult<Overview>; 
   const header = (
     <PageHeader
       timeline={data?.range}
+      archivedAt={data?.archived ? data.generatedAt : undefined}
       title="Bitsocial network"
       description={`${data?.network.communitiesTotal ?? "All"} communities across ${clientNames}, plus the services and peer-to-peer infrastructure their apps depend on.`}
       status={

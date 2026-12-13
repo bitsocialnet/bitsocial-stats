@@ -51,7 +51,7 @@ export function NetworkActivity({ data }: { data: Overview }) {
       series: clientSeries((client) => client.series.postsLastDay),
     },
     {
-      title: "Current users",
+      title: data.archived ? "Users (7d)" : "Current users",
       value: formatInteger(network.currentUsers),
       series: clientSeries((client) => client.series.currentUsers),
     },
@@ -79,7 +79,7 @@ export function NetworkActivity({ data }: { data: Overview }) {
     <Section
       id="activity"
       title="Activity"
-      description="Stacked by client, so the top edge is the whole network. Posts include threads and replies. Current users are addresses that posted in the last 7 days."
+      description="Stacked by client, so the top edge is the whole network. Posts include threads and replies. User counts include addresses that posted in the preceding 7 days."
     >
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {charts.map(({ title, value, series }) => (

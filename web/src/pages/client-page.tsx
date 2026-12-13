@@ -39,6 +39,7 @@ export function ClientPage({
     <PageHeader
       view={view}
       timeline={data?.range}
+      archivedAt={data?.archived ? data.generatedAt : undefined}
       title={view.label}
       description={
         client ? (
@@ -98,7 +99,9 @@ export function ClientPage({
               offline === null
                 ? "No data"
                 : offline === 0
-                  ? `Every ${client.community} is reachable`
+                  ? data.archived
+                    ? `All ${client.communities} were online`
+                    : `Every ${client.community} is reachable`
                   : `${offline} offline or stale for over ${data.offlineAfterSeconds / 3600} hours`,
             footer: (
               <CommunityTicks
@@ -117,7 +120,7 @@ export function ClientPage({
             ),
           },
           {
-            label: "Current users",
+            label: data.archived ? "Users (7d)" : "Current users",
             value: formatInteger(totals.currentUsers),
             detail: <Delta change={relativeChange(series.activeWeek)} range={data.range} />,
           },
@@ -135,7 +138,7 @@ export function ClientPage({
       <Section
         id="activity"
         title="Activity"
-        description={`As reported by each ${client.community}'s own stats. Current users are addresses that posted in the last 7 days, summed per ${client.community}.`}
+        description={`As reported by each ${client.community}'s own stats. User counts include addresses that posted in the preceding 7 days, summed per ${client.community}.`}
       >
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <Panel

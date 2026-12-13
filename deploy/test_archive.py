@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 from archive import Bucket, check_retention, sync_charts
 from chart_archive import DAY, HOUR, backfill, capture
+from collect_history import first_hour
 
 
 class ArchiveTests(unittest.TestCase):
@@ -34,6 +35,10 @@ class ArchiveTests(unittest.TestCase):
         self.assertNotIn("overview/5chan/postsLastDay", values)
         self.assertNotIn("community/5chan/a.bso/online", values)
 
+    def test_self_host_keeps_first_hour_across_restarts(self):
+        self.assertEqual(first_hour(self.root, DAY + 17), DAY)
+        self.assertEqual(first_hour(self.root, DAY * 2), DAY)
+
     def test_keep_closed_hours_only_and_refuse_stale(self):
         def api(route, interval):
             self.assertEqual(interval, "7d")
@@ -44,6 +49,13 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(newest, DAY + HOUR)
         day = json.loads(gzip.decompress((self.charts / f"{DAY}.json.gz").read_bytes()))
         self.assertEqual(day["peers/pubsub"][:3], [0, 5, None])
+        def live(route, interval):
+            snapshot = api(route, interval)
+            snapshot["peers"]["series"]["pubsub"] = [99, 12, 33]
+            return snapshot
+        capture(self.root, DAY + 2 * HOUR, charts=self.charts, api=live, since=DAY + HOUR)
+        day = json.loads(gzip.decompress((self.charts / f"{DAY}.json.gz").read_bytes()))
+        self.assertEqual(day["peers/pubsub"][:3], [0, 12, None])
         with self.assertRaises(RuntimeError):
             capture(self.root, DAY * 2, charts=self.charts, api=api)
 

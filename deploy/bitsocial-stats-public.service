@@ -1,0 +1,20 @@
+[Unit]
+Description=Export the public Bitsocial dashboard ZIPs
+After=network-online.target docker.service bitsocial-stats-archive.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/bitsocial-stats-archive.env
+ExecStart=/usr/bin/python3 -B /srv/bitsocial-web/current/stats/deploy/publish_public.py
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=70%
+MemoryMax=512M
+TimeoutStartSec=2h
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bitsocial-stats-archive /var/lib/docker/volumes/deploy_bitsocial-stats-monitor-exports/_data
