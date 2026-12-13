@@ -47,43 +47,51 @@ export function PeerNetwork({ data }: { data: Overview }) {
     <Section
       id="peers"
       title="Peer-to-peer network"
-      description="Unique peers across every monitored community. City locations are approximate, from the public IPs of peers that provide community IPNS records."
+      description={
+        data.archived
+          ? "The archive contains peer counts. Individual peer locations are excluded."
+          : "Unique peers across every monitored community. City locations are approximate, from the public IPs of peers that provide community IPNS records."
+      }
     >
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-        <Panel
-          title="Where IPNS record providers are"
-          value={`${formatInteger(countryTotal)} peers in ${countries.length} countries`}
-        >
-          <PeerMap locations={peers.locations} />
-          <ol className="mt-4 grid gap-x-6 gap-y-2.5 border-t border-line pt-4 sm:grid-cols-2 2xl:grid-cols-4">
-            {countries.slice(0, 8).map(({ country, count }) => (
-              <li
-                key={country ?? "unknown"}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-[13px]"
-              >
-                <span className="truncate text-ink">{countryName(country)}</span>
-                <span className="tabular text-ink-2">
-                  {formatInteger(count)}{" "}
-                  <span className="text-ink-3">· {formatPercent(count / countryTotal, 0)}</span>
-                </span>
-                <span className="col-span-2 h-1 overflow-hidden rounded-full bg-raised">
-                  <span
-                    className="block h-full rounded-full bg-network"
-                    style={{ width: `${(count / (countries[0]?.count || 1)) * 100}%` }}
-                  />
-                </span>
-              </li>
-            ))}
-          </ol>
-          {unlocated > 0 && (
-            <p className="mt-3 text-[11px] text-ink-3">
-              Not shown: {formatInteger(unlocated)} {unlocated === 1 ? "peer" : "peers"} without a
-              known location, such as peers behind NAT that are reachable only through a relay.
-            </p>
-          )}
-        </Panel>
-        <Panel title="Peers now">
-          <ul className="space-y-3">
+      <div
+        className={data.archived ? "" : "grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]"}
+      >
+        {!data.archived && (
+          <Panel
+            title="Where IPNS record providers are"
+            value={`${formatInteger(countryTotal)} peers in ${countries.length} countries`}
+          >
+            <PeerMap locations={peers.locations} />
+            <ol className="mt-4 grid gap-x-6 gap-y-2.5 border-t border-line pt-4 sm:grid-cols-2 2xl:grid-cols-4">
+              {countries.slice(0, 8).map(({ country, count }) => (
+                <li
+                  key={country ?? "unknown"}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-[13px]"
+                >
+                  <span className="truncate text-ink">{countryName(country)}</span>
+                  <span className="tabular text-ink-2">
+                    {formatInteger(count)}{" "}
+                    <span className="text-ink-3">· {formatPercent(count / countryTotal, 0)}</span>
+                  </span>
+                  <span className="col-span-2 h-1 overflow-hidden rounded-full bg-raised">
+                    <span
+                      className="block h-full rounded-full bg-network"
+                      style={{ width: `${(count / (countries[0]?.count || 1)) * 100}%` }}
+                    />
+                  </span>
+                </li>
+              ))}
+            </ol>
+            {unlocated > 0 && (
+              <p className="mt-3 text-[11px] text-ink-3">
+                Not shown: {formatInteger(unlocated)} {unlocated === 1 ? "peer" : "peers"} without a
+                known location, such as peers behind NAT that are reachable only through a relay.
+              </p>
+            )}
+          </Panel>
+        )}
+        <Panel title={data.archived ? "Archived peer counts" : "Peers now"}>
+          <ul className={data.archived ? "grid gap-4 sm:grid-cols-2" : "space-y-3"}>
             {peerRows.map(({ key, label, hint, values, now }) => (
               <li key={key}>
                 <div className="flex items-baseline justify-between gap-3">

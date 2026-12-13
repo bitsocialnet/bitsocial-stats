@@ -72,13 +72,13 @@ const average = (values) => {
   return known.length ? known.reduce((total, value) => total + value, 0) / known.length : null;
 };
 
-const sumKnown = (values) =>
+export const sumKnown = (values) =>
   values.some((value) => value !== null)
     ? values.reduce((total, value) => total + (value ?? 0), 0)
     : null;
 
 // Only include communities that reported activity in this pass. Missing counts are not zeros.
-const busiestCommunities = (documents, clients, rangeKey) => {
+export const busiestCommunities = (documents, clients, rangeKey) => {
   const reported = clients.flatMap(({ id }) => {
     const view = documents.get(documentKey.client(id, rangeKey));
     return (view?.communities ?? [])

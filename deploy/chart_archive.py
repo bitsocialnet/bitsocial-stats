@@ -22,8 +22,8 @@ def atomic(path, data):
     os.replace(f.name, path)
 
 
-def read_api(route, interval):
-    url = f"http://127.0.0.1:3302/api/v1/{route}?range={interval}"
+def read_api(route, interval, origin="http://127.0.0.1:3302"):
+    url = f"{origin}/api/v1/{route}?range={interval}"
     with urllib.request.urlopen(url, timeout=10) as response:
         return json.load(response)
 
@@ -115,13 +115,15 @@ def backfill(folders, until):
                     yield stamp, key, value
 
 
-def capture(root, now, *, charts=CHARTS, api=read_api, monitor=MONITOR, bootstrap=False):
+def capture(root, now, *, charts=CHARTS, api=read_api, monitor=MONITOR, bootstrap=False, since=0):
     charts.mkdir(parents=True, exist_ok=True)
     days = {}
 
     def record(samples, hours=1):
         newest = 0
         for stamp, key, value in samples:
+            if stamp < since:
+                continue
             day = stamp // DAY * DAY
             if day not in days:
                 path = charts / f"{day}.json.gz"

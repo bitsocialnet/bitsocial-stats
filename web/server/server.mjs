@@ -13,6 +13,8 @@ import {
   FIVE_CHAN_STATS_KEY,
   createFiveChanBoardsSource,
 } from "./five-chan-boards.mjs";
+import { serveDownloads, watchCatalog } from "./downloads.mjs";
+import { createReplayDashboard } from "./replay.mjs";
 import { createHistory } from "./history.mjs";
 import { renderSnapshotPage } from "./pages.mjs";
 import { createPrometheusClient } from "./prometheus.mjs";
@@ -122,6 +124,7 @@ export const createStatsServer = ({
   seeditCommunities,
   staticFiles,
   pageRoutes,
+  downloads,
   renderPage,
 }) => {
   // The documents the apps' home pages read, each from its own snapshot store: 5chan's Popular
@@ -230,6 +233,15 @@ export const createStatsServer = ({
       return;
     }
 
+    if (
+      pathname === "/downloads" ||
+      pathname.startsWith("/downloads/") ||
+      pathname === "/api/v1/archives"
+    ) {
+      serveDownloads(request, response, pathname, downloads?.get(), pageHeaders);
+      return;
+    }
+
     if (pathname.startsWith("/api/v1/")) {
       await handleApi(request, pathname, searchParams, response);
       return;
@@ -313,21 +325,29 @@ const main = async () => {
   const { monitoring } = monitorConfig;
   const clientIds = new Set(monitoring.clients.map(({ id }) => id));
   const clients = statsClients.filter(({ id }) => clientIds.has(id));
-  const dashboard = createDashboard({
-    prometheus: createPrometheusClient({ baseUrl: prometheusUrl }),
-    monitoring,
-    clients,
-    communityLists: loadCommunityLists(monitoring.clients),
-    history: createHistory(
-      process.env.BITSOCIAL_STATS_HISTORY_DIR ??
-        path.resolve(serverDir, "../../monitor/exports/history"),
-    ),
-  });
+  const replay = process.env.BITSOCIAL_STATS_REPLAY === "1";
+  const exportsDir = path.resolve(serverDir, "../../monitor/exports");
+  const historyDir = process.env.BITSOCIAL_STATS_HISTORY_DIR ?? path.join(exportsDir, "history");
+  const sources = { monitoring, clients, communityLists: loadCommunityLists(monitoring.clients) };
+  const dashboard = replay
+    ? await createReplayDashboard({ ...sources, historyDir })
+    : createDashboard({
+        ...sources,
+        prometheus: createPrometheusClient({ baseUrl: prometheusUrl }),
+        history: createHistory(historyDir),
+      });
+  const downloads = replay ? undefined : watchCatalog(path.join(exportsDir, "downloads-v1.json"));
 
   // The API also runs without a built UI, behind the Vite dev server.
   const staticFiles = fs.existsSync(path.join(distDir, "index.html"))
     ? loadStaticFiles(distDir)
     : new Map();
+  const index = staticFiles.get("/index.html");
+  if (replay && index) {
+    index.body = Buffer.from(
+      index.body.toString().replace(/<link\b[^>]*href="https:\/\/fonts\.[^"]+"[^>]*>/g, ""),
+    );
+  }
   if (staticFiles.size === 0) {
     console.warn(`no built dashboard in ${distDir}; serving the API only`);
   }
@@ -342,13 +362,18 @@ const main = async () => {
   }
   const snapshots = createSnapshots({ dashboard });
   const startedAt = Date.now();
-  snapshots
-    .start()
-    .then(() =>
-      console.log(
-        `stats snapshots: first pass built ${snapshots.size} documents in ${Date.now() - startedAt}ms`,
-      ),
-    );
+  if (replay) {
+    await snapshots.refresh();
+    console.log("Serving imported archive with", snapshots.size, "documents");
+  } else {
+    snapshots
+      .start()
+      .then(() =>
+        console.log(
+          `stats snapshots: first pass built ${snapshots.size} documents in ${Date.now() - startedAt}ms`,
+        ),
+      );
+  }
   // Separate stores, so a missing boards or communities file never delays or masks the Prometheus
   // views or the other file. Reading a local file takes milliseconds, so while there is none a
   // request answers 502 within a second rather than waiting out the store's retry interval.
@@ -357,19 +382,20 @@ const main = async () => {
     windowSeconds: FIVE_CHAN_BOARDS_SECONDS,
     firstPassWaitSeconds: 1,
   });
-  fiveChanBoards.start();
+  if (!replay) fiveChanBoards.start();
   const seeditCommunities = createSnapshots({
     dashboard: createSeeditCommunitiesSource({ filePath: monitorConfig.seeditCommunitiesPath }),
     windowSeconds: SEEDIT_COMMUNITIES_SECONDS,
     firstPassWaitSeconds: 1,
   });
-  seeditCommunities.start();
+  if (!replay) seeditCommunities.start();
 
   const server = createStatsServer({
     dashboard,
     snapshots,
-    fiveChanBoards,
-    seeditCommunities,
+    fiveChanBoards: replay ? undefined : fiveChanBoards,
+    seeditCommunities: replay ? undefined : seeditCommunities,
+    downloads,
     staticFiles,
     pageRoutes: new Set(["/", ...clients.map(({ id }) => `/${id}`)]),
     renderPage: renderer?.renderPage,
@@ -379,6 +405,7 @@ const main = async () => {
   });
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, () => {
+      downloads?.stop();
       snapshots.stop();
       fiveChanBoards.stop();
       seeditCommunities.stop();

@@ -188,3 +188,32 @@ This checks the newest revision of each day. Install those files in the empty
 The web server refreshes its cache automatically. To inspect raw data, extract individual objects
 with `tar --zstd -xf` in an isolated directory. Never unpack into a live Prometheus volume.
 Test locally with `python3 -B -m unittest discover -s deploy` (requires zstd).
+
+## Public downloads
+
+After the private hourly job has verified the chart days and monitor hours, run the following
+from the deployed `deploy/` directory as root. Keep the bucket private. The web container
+receives a read-only catalog with expiring GET links to individual public ZIPs. It needs no
+storage credentials. The scheduled exporter uses the existing bucket credentials.
+
+```sh
+install -m 0644 bitsocial-stats-public.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl start bitsocial-stats-public.service
+systemctl enable --now bitsocial-stats-public.timer
+journalctl -u bitsocial-stats-public.service -n 15
+```
+
+At minute 30 UTC the job checks for a completed previous day and retries missed runs.
+Only public numeric columns and timestamps are encoded. The first run reads archived
+monitor hours. Later runs cache daily projections under `public-minutes/` and assemble
+ZIPs under `public-zips/` in the private archive directory. Completed months use
+create-only R2 keys. Two alternating slots hold the full and current ZIPs. A failed
+verification leaves the previous catalog in place. GET links expire after six days.
+If downloads stop advancing, check both archive jobs and the free space for these caches.
+The publisher accepts `--prepare` for local assembly and `--force` to refresh links.
+
+Check [the public index](https://stats.bitsocial.net/api/v1/archives) and compare an actual
+download against [the sums](https://stats.bitsocial.net/downloads/SHA256SUMS). Keep only the
+stable site links in scripts. Redirect targets are temporary. See
+[restoring the public dashboard](../README.md#restore-the-public-dashboard) for an independent restore.

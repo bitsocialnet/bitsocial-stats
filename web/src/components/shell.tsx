@@ -127,6 +127,41 @@ function TabBar({ overview }: { overview: Overview | undefined }) {
 
 const SOURCE_URL = "https://github.com/bitsocialnet/bitsocial-stats";
 
+function ArchiveLink({ archivedAt }: { archivedAt?: string }) {
+  if (archivedAt) {
+    return (
+      <span className="text-xs font-semibold text-accent">
+        Offline archive
+        <time dateTime={archivedAt} className="tabular block font-medium text-ink-2">
+          {`${archivedAt.slice(0, 10)} UTC`}
+        </time>
+      </span>
+    );
+  }
+  return (
+    <a
+      href="/downloads"
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg text-xs font-semibold text-accent hover:underline lg:text-sm"
+    >
+      <svg
+        className="hidden sm:inline"
+        width="16"
+        height="16"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M10 2v10m-4-4 4 4 4-4M3 13v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3" />
+      </svg>
+      Download data
+    </a>
+  );
+}
+
 export function AppShell({
   overview,
   children,
@@ -134,19 +169,24 @@ export function AppShell({
   overview: Overview | undefined;
   children: ReactNode;
 }) {
+  const archivedAt = overview?.archived ? overview.generatedAt : undefined;
   return (
     <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col border-r border-line bg-rail px-4 py-5 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col overflow-y-auto border-r border-line bg-rail px-4 py-5 lg:flex">
         <div className="px-1">
           <Wordmark />
         </div>
         <div className="mt-7">
           <RailNav overview={overview} />
+          <div className="mt-3 border-t border-line px-3 pt-2">
+            <ArchiveLink archivedAt={archivedAt} />
+          </div>
         </div>
         <div className="mt-auto space-y-3 px-1 text-xs leading-relaxed text-ink-3">
           <p>
-            Measured continuously by the Bitsocial stats monitor, which fetches every listed
-            community and probes each service the apps depend on.
+            {overview?.archived
+              ? "You’re viewing saved measurements. This archive does not collect new data."
+              : "Measured continuously by the Bitsocial stats monitor, which fetches every listed community and probes each service the apps depend on."}
           </p>
           <p className="flex flex-wrap gap-x-3 gap-y-1">
             <a className="hover:text-ink" href="https://bitsocial.net">
@@ -163,18 +203,23 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-line bg-rail px-4 py-3 sm:px-6 lg:hidden">
+        <header
+          className={`flex flex-wrap items-center justify-between gap-x-2 border-b border-line bg-rail px-4 py-1.5 sm:px-6 lg:hidden ${archivedAt ? "sticky top-0 z-30 min-h-14" : ""}`}
+        >
           <Wordmark />
-          <a className="text-xs text-ink-3 hover:text-ink" href={SOURCE_URL}>
-            Source
-          </a>
+          <div className="flex items-center gap-3 sm:gap-4">
+            <ArchiveLink archivedAt={archivedAt} />
+            <a className="py-3 text-xs text-ink-3 hover:text-ink" href={SOURCE_URL}>
+              Source
+            </a>
+          </div>
         </header>
         <main className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-14 lg:pt-7">
           {children}
           <noscript>
             <p className="mt-6 text-xs text-ink-3">
-              Snapshot view. Reload this page to update the data. Chart times use the server time
-              zone; data tables show UTC.
+              {!overview?.archived && "Snapshot view. Reload this page to update the data. "}
+              Chart times use the server time zone. Data tables show UTC.
             </p>
           </noscript>
         </main>
@@ -280,8 +325,10 @@ export function PageHeader({
   description,
   status,
   timeline,
+  archivedAt,
 }: {
   view?: ViewDefinition;
+  archivedAt?: string;
   title: string;
   description: ReactNode;
   status: ReactNode;
@@ -299,15 +346,25 @@ export function PageHeader({
         </div>
       </div>
       <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-2">
-        {status}
+        {archivedAt ? (
+          <p className="tabular text-xs text-ink-2">
+            Archive through{" "}
+            <time dateTime={archivedAt}>
+              {new Date(archivedAt).toISOString().replace("T", " ").slice(0, 16)} UTC
+            </time>
+          </p>
+        ) : (
+          status
+        )}
         <RangePicker />
       </div>
-      {timeline && isArchiveRange(timeline.key) && (
+      {timeline && (archivedAt || isArchiveRange(timeline.key)) && (
         <p className="w-full text-xs leading-relaxed text-ink-2">
           <span className="tabular font-medium text-ink">
             Charts from {formatDateUTC(timeline.start)} to {formatDateUTC(timeline.end)} UTC
           </span>{" "}
-          · Totals are current. Uptime excludes gaps in monitoring.
+          · {archivedAt ? "Totals reflect the archive." : "Totals are current."} Uptime excludes
+          gaps in monitoring.
         </p>
       )}
     </header>

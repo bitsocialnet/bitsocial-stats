@@ -1,0 +1,30 @@
+name: stats-archive
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: monitor/Dockerfile
+    command: node /app/stats/web/server/server.mjs
+    restart: unless-stopped
+    read_only: true
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+      BITSOCIAL_STATS_REPLAY: "1"
+      BITSOCIAL_STATS_HISTORY_DIR: /data/history
+    volumes:
+      - ${STATS_ARCHIVE_DATA:-./.stats-archive}/history:/data/history:ro
+    ports:
+      - "127.0.0.1:${STATS_ARCHIVE_PORT:-3302}:3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/v1/overview?range=all').then(async r=>process.exit(r.ok&&(await r.json()).archived?0:1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 16

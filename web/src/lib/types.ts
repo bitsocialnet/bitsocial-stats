@@ -68,6 +68,7 @@ export interface PeerLocation {
 }
 
 export interface Overview {
+  archived?: boolean;
   generatedAt: string;
   range: RangeInfo;
   offlineAfterSeconds: number;
@@ -146,6 +147,7 @@ export interface CommunityRow {
 }
 
 export interface ClientView {
+  archived?: boolean;
   generatedAt: string;
   range: RangeInfo;
   offlineAfterSeconds: number;

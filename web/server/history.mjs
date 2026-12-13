@@ -2,11 +2,11 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { gunzip as unzip } from "node:zlib";
-import { ARCHIVE_DAYS, archiveTimeline } from "./ranges.mjs";
+import { ARCHIVE_DAYS, RANGES, archiveTimeline } from "./ranges.mjs";
 
 const gunzip = promisify(unzip);
 const HOUR = 3600;
-const statusGroups = ["services", "routers", "nameResolvers", "gateways", "pubsubProviders"];
+export const statusGroups = ["services", "routers", "nameResolvers", "gateways", "pubsubProviders"];
 
 async function readDay(dir, day) {
   const data = JSON.parse(
@@ -58,11 +58,13 @@ function accumulate({ timeline, columns }, day, data) {
   }
 }
 
-async function build(dir, end) {
+// A live pass ends with its latest Prometheus readings. An offline replay
+// uses the last recorded hour as that endpoint, even years after capture.
+export async function readHistory(dir, end) {
   const days = (await readdir(dir))
     .filter((file) => /^\d+\.json\.gz$/.test(file))
     .map((file) => Number(file.split(".")[0]))
-    .filter((day) => day < end)
+    .filter((day) => end === undefined || day < end)
     .sort((a, b) => a - b);
   if (!days.length) return null;
   const oldest = await readDay(dir, days[0]);
@@ -71,13 +73,29 @@ async function build(dir, end) {
     return i < 0 ? first : Math.min(first, i);
   }, 24);
   const first = days[0] + offset * HOUR;
-  if (first >= end || offset === 24) return null;
+  if (offset === 24) return null;
+  let latest;
+  if (end === undefined) {
+    const day = days.at(-1);
+    const newest = days.length === 1 ? oldest : await readDay(dir, day);
+    const slot = Object.values(newest).reduce(
+      (last, values) =>
+        Math.max(
+          last,
+          values.findLastIndex((v) => v !== null),
+        ),
+      -1,
+    );
+    if (slot < 0) return null;
+    end = day + slot * HOUR;
+    latest = new Map(Object.entries(newest).map(([key, values]) => [key, values[slot]]));
+  } else if (first >= end) return null;
   const grids = new Map();
   const views = new Map();
-  for (const key of Object.keys(ARCHIVE_DAYS)) {
+  for (const key of Object.keys(latest ? RANGES : ARCHIVE_DAYS)) {
     const timeline = archiveTimeline(key, end, first);
     if (!grids.has(timeline.start)) grids.set(timeline.start, { timeline, columns: new Map() });
-    views.set(key, { timeline, columns: grids.get(timeline.start).columns });
+    views.set(key, { timeline, columns: grids.get(timeline.start).columns, latest });
   }
   for (const day of days) {
     const data = day === days[0] ? oldest : await readDay(dir, day);
@@ -102,28 +120,29 @@ export function createHistory(dir) {
     }
     const version = end + "/" + info.mtimeMs;
     if (last !== version) {
-      views = await build(dir, end);
+      views = await readHistory(dir, end);
       last = version;
     }
     return views;
   };
 }
 
-function extend(doc, prefix, { timeline, columns }) {
+function extend(doc, prefix, { timeline, columns, latest: recorded }) {
   const { key, start, end, step, points } = timeline;
   const range = { key, start, end, step };
   const read = (id, recent, status) => {
     const column = columns.get(id);
     const history = column ? column.values.slice() : Array(points).fill(null);
-    const latest = recent.at(-1);
+    const latest = recorded ? (recorded.get(id) ?? null) : recent.at(-1);
     if (!status) {
       history[points - 1] = latest;
       return { history };
     }
     const counts = column ? column.counts.slice() : Array(points).fill(0);
     if (latest !== null) {
-      history[points - 1] = (history.at(-1) ?? 0) + latest;
-      counts[points - 1]++;
+      const hours = recorded?.get("hours/" + id) ?? 1;
+      history[points - 1] = (history.at(-1) ?? 0) + latest * hours;
+      counts[points - 1] += hours;
     }
     const total = counts.reduce((a, b) => a + b, 0);
     const sum = history.reduce((a, b) => a + (b ?? 0), 0);
@@ -172,7 +191,7 @@ export function addArchiveViews(documents, views) {
     if (!name.endsWith(suffix)) continue;
     const base = name.slice(0, -suffix.length);
     const prefix = base.replaceAll(":", "/");
-    for (const key of Object.keys(ARCHIVE_DAYS)) {
+    for (const key of views?.keys() ?? Object.keys(ARCHIVE_DAYS)) {
       documents.set(
         base + ":" + key,
         views ? extend(doc, prefix, views.get(key)) : { ...doc, range: { ...doc.range, key } },

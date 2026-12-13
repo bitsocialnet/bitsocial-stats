@@ -5,6 +5,59 @@
 
 The Bitsocial network stats stack behind `https://stats.bitsocial.net/`. It moved here, with its history, from the `stats/` directory of the [`bitsocial-web`](https://github.com/bitsocialnet/bitsocial-web) monorepo.
 
+## Restore the public dashboard
+
+Start Docker with Compose v2 and install Git and Python 3.10+. From a fresh directory, run
+
+```sh
+git clone https://github.com/bitsocialnet/bitsocial-stats.git
+cd bitsocial-stats
+python3 deploy/import_history.py
+```
+
+Open [All time](http://127.0.0.1:3302/?range=all). The importer verifies the latest ZIP against
+the [public index](https://stats.bitsocial.net/api/v1/archives), checks each file and starts a
+read-only dashboard on loopback. The first build needs internet access. After that the viewer
+uses only local data. No Cloudflare account, API key, Prometheus or Grafana is required.
+Stop it with `python3 deploy/import_history.py --stop`.
+
+### Keep an independent copy
+
+Save the [full ZIP](https://stats.bitsocial.net/downloads/all.zip), its
+[SHA-256 checksum](https://stats.bitsocial.net/downloads/SHA256SUMS) and a copy of this repository.
+For offline recovery also save the built image with
+`docker save -o viewer.tar stats-archive-web`. On a compatible machine run
+`docker load -i viewer.tar`, import with `--no-start`, then
+`docker compose -p stats-archive -f compose.archive.yaml up -d --no-build --wait`.
+
+```sh
+# Use the digest saved with your ZIP, since the full export changes daily.
+python3 deploy/import_history.py /path/to/bitsocial-stats-all.zip --sha256 YOUR_SAVED_DIGEST
+# Or add individual months from the site, then restart from the local data.
+python3 deploy/import_history.py --month 2026-11 --month 2026-12 --no-start
+python3 deploy/import_history.py --existing
+```
+
+The importer accepts multiple local ZIPs and one `--sha256` per ZIP in the same order.
+It leaves identical days alone and refuses to overwrite conflicting days. Use `--data PATH`
+for a separate copy. The default `.stats-archive/` contains hourly charts in `history/`
+and higher-resolution counts for analysis in `minutes/`. Each gzip file holds one UTC day
+named by midnight in Unix seconds. Hourly columns have 24 slots. Minute files pair
+`timestamps` in milliseconds with equal-length arrays in `series`. Missing readings are
+absent or null. The dashboard shows the last recorded hour. Live-only details such as
+peer locations and probe diagnostics are excluded. A ZIP preserves the public measurements,
+without private monitor files, raw Prometheus blocks or operator configuration.
+
+### Continue collecting
+
+Stop the viewer first. Run `python3 deploy/import_history.py --existing --live` to start
+the local IPFS node, monitor, Prometheus, web server and an hourly chart writer. This mode
+needs network access and free loopback ports 3301, 3302 and 9091. The long ranges combine
+imported history with local measurements. Recent ranges fill as this monitor collects
+data. The first new hourly entry is written after the hour closes. Keep backups of the data
+directory and Docker volumes. The local stack does not publish new ZIPs or back up to R2.
+Stop with `python3 deploy/import_history.py --live --stop` to keep the data.
+
 ## What Lives Here
 
 ```text

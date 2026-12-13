@@ -44,6 +44,13 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(newest, DAY + HOUR)
         day = json.loads(gzip.decompress((self.charts / f"{DAY}.json.gz").read_bytes()))
         self.assertEqual(day["peers/pubsub"][:3], [0, 5, None])
+        def live(route, interval):
+            snapshot = api(route, interval)
+            snapshot["peers"]["series"]["pubsub"] = [99, 12, 33]
+            return snapshot
+        capture(self.root, DAY + 2 * HOUR, charts=self.charts, api=live, since=DAY + HOUR)
+        day = json.loads(gzip.decompress((self.charts / f"{DAY}.json.gz").read_bytes()))
+        self.assertEqual(day["peers/pubsub"][:3], [0, 12, None])
         with self.assertRaises(RuntimeError):
             capture(self.root, DAY * 2, charts=self.charts, api=api)
 

@@ -41,8 +41,10 @@ export const getTimeline = (rangeKey, nowSeconds = Date.now() / 1000) => {
 // Cover both endpoints, even for an odd number of hours, with bounded work per chart.
 // A long range starts when observations actually began. All has no time limit.
 export function archiveTimeline(key, end, first) {
-  const start = Math.max(first, end - ARCHIVE_DAYS[key] * 86400);
+  const window = RECENT_RANGES[key]?.seconds ?? ARCHIVE_DAYS[key] * 86400;
+  const start = Math.max(first, end - window);
   const span = end - start;
+  if (!span) return { key, start, end, step: 3600, points: 1, at: end };
   // A new installation can have only the 14d grid beyond its first week.
   // Avoid inserting an empty hour between each pair of those two-hour readings.
   const minStep = span > 7 * 86400 ? 7200 : 3600;

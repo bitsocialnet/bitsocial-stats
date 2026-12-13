@@ -25,22 +25,25 @@ def digest(stream):
     return checksum.hexdigest()
 
 
+def object_client():
+    import boto3
+    from botocore.config import Config
+    endpoint = os.environ["R2_ENDPOINT"].rstrip("/")
+    if not re.fullmatch(r"https://[0-9a-f]{32}(?:\.(?:eu|us|fedramp))?\.r2\.cloudflarestorage\.com", endpoint):
+        raise ValueError("Expected the R2 S3 endpoint without the bucket path")
+    return boto3.client(
+        "s3", endpoint_url=endpoint, region_name="auto",
+        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
+        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"},
+                      connect_timeout=10, read_timeout=90, retries={"max_attempts": 4}),
+    )
+
+
 class Bucket:
     def __init__(self):
-        import boto3
-        from botocore.config import Config
-
-        endpoint = os.environ["R2_ENDPOINT"].rstrip("/")
-        if not re.fullmatch(r"https://[0-9a-f]{32}(?:\.(?:eu|us|fedramp))?\.r2\.cloudflarestorage\.com", endpoint):
-            raise ValueError("Expected the R2 S3 endpoint without the bucket path")
         self.name = os.environ["R2_BUCKET"]
-        self.client = boto3.client(
-            "s3", endpoint_url=endpoint, region_name="auto",
-            aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
-            aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
-            config=Config(signature_version="s3v4", s3={"addressing_style": "path"},
-                          connect_timeout=10, read_timeout=90, retries={"max_attempts": 4}),
-        )
+        self.client = object_client()
         # Ubuntu's boto3 predates the IfNoneMatch parameter on put_object.
         self.client.meta.events.register("before-sign.s3.PutObject",
             lambda request, **_: request.headers.__setitem__("If-None-Match", "*"))

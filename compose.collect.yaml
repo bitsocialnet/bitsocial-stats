@@ -1,0 +1,25 @@
+# Overlay for the regular stack. Run via deploy/import_history.py --live.
+services:
+  monitor:
+    image: stats-archive-monitor:local
+    environment:
+      BITSOCIAL_STATS_TELEGRAM_BOT_TOKEN: ""
+      BITSOCIAL_STATS_TELEGRAM_CHAT_ID: ""
+
+  web:
+    image: stats-archive-monitor:local
+    environment:
+      BITSOCIAL_STATS_HISTORY_DIR: /data/history
+    volumes:
+      - ${STATS_ARCHIVE_DATA:-./.stats-archive}/history:/data/history:ro
+
+  history:
+    image: python:3.12-slim
+    command: python -B -u /collector/collect_history.py
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    volumes:
+      - ./deploy:/collector:ro
+      - ${STATS_ARCHIVE_DATA:-./.stats-archive}/history:/data/history

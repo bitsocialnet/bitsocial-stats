@@ -41,6 +41,7 @@ export default defineConfig(({ isSsrBuild }) => ({
   ],
   server: {
     proxy: {
+      "/downloads": process.env.STATS_API_URL || "http://127.0.0.1:3302",
       "/api": process.env.STATS_API_URL || "http://127.0.0.1:3302",
     },
   },

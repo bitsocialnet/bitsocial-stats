@@ -23,3 +23,5 @@ monitor/monitorState.json
 /.claude/worktrees
 .codegraph
 .dev-servers/
+
+/.stats-archive/
