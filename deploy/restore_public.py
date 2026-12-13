@@ -84,7 +84,7 @@ def _stage(archive, staging, checksums, remaining):
     return remaining
 
 
-def restore(paths, target):
+def restore(paths, target, *, keep_existing=False):
     """Merge verified ZIPs without replacing existing files. Return unique chart days."""
     checksums = {}
     remaining = MAX_TOTAL
@@ -116,7 +116,16 @@ def restore(paths, target):
                 continue
             with out.open("rb") as current:
                 if checksum(current) != expected:
-                    raise ValueError(f"Refusing to overwrite {out}")
+                    if not keep_existing:
+                        raise ValueError(f"Refusing to overwrite {out}")
+                    kind, stamp = MEMBER.fullmatch(name).groups()
+                    if out.stat().st_size > MAX_MEMBER:
+                        raise ValueError(f"Oversized local data file {out}")
+                    try:
+                        read_day(out.read_bytes(), int(stamp), kind)
+                    except (OSError, EOFError, ValueError, zlib.error) as error:
+                        raise ValueError(f"Invalid local data file {out}") from error
+                    print(f"Keeping different local measurements for {name}")
 
         for name in pending:
             out = target / name

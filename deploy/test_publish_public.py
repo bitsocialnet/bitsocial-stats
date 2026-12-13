@@ -138,6 +138,14 @@ class PublishTests(unittest.TestCase):
         publish(self.files, self.store, self.store, self.catalog, JAN + DAY)
         self.assertNotEqual(original, self.catalog.read_bytes())
 
+    def test_verified_empty_minutes_keep_chart_day_without_inventing_samples(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            files = prepare(Path(tmp), JAN, self.charts, {JAN: None}, {self.key})
+            with ZipFile(files[0][0]) as z:
+                self.assertIn(f"history/{JAN}.json.gz", z.namelist())
+                self.assertNotIn(f"minutes/{JAN}.json.gz", z.namelist())
+            self.assertEqual(restore([files[0][0]], self.root / "gaps"), 2)
+
     def test_unlisted_private_service_and_unverified_days_cannot_ship(self):
         def api(route, interval):
             return {"clients": [], "services": [{"id": "https://secret@private.example"}]}

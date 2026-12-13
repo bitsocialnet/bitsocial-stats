@@ -58,6 +58,12 @@ data. The first new hourly entry is written after the hour closes. Keep backups 
 directory and Docker volumes. The local stack does not publish new ZIPs or back up to R2.
 Stop with `python3 deploy/import_history.py --live --stop` to keep the data.
 
+To fill gaps after collecting your own readings, stop the live stack, run
+`python3 deploy/import_history.py --keep-existing --no-start`, then restart with
+`python3 deploy/import_history.py --existing --live`. This imports missing files from the
+latest archive and reports any differing local files kept. Each existing day stays intact,
+including gaps within that day. Use `--data` with a new directory for an exact mirror.
+
 ## What Lives Here
 
 ```text

@@ -91,10 +91,14 @@ def main():
     parser.add_argument("--month", action="append", help="download a month (YYYY-MM), repeatable")
     parser.add_argument("--data", type=Path, default=REPO / ".stats-archive")
     parser.add_argument("--no-start", action="store_true", help="only import the data")
+    parser.add_argument("--keep-existing", action="store_true",
+                        help="fill missing days while retaining valid local measurements")
     parser.add_argument("--existing", action="store_true", help="use previously imported files")
     parser.add_argument("--live", action="store_true", help="start local monitoring and hourly capture")
     parser.add_argument("--stop", action="store_true", help="stop the viewer or --live stack, keeping data")
     args = parser.parse_args()
+    if args.keep_existing and (args.stop or args.existing):
+        parser.error("--keep-existing requires importing an archive")
     if args.stop:
         if args.archives or args.month or args.sha256 or args.existing or args.no_start:
             parser.error("use --stop alone or with --live")
@@ -118,7 +122,7 @@ def main():
                 paths = args.archives
             else:
                 paths = download(Path(tmp), args.month or ["all"])
-            days = restore(paths, args.data)
+            days = restore(paths, args.data, keep_existing=args.keep_existing)
         print(f"Verified {days} chart days in {args.data}", flush=True)
     if not args.no_start:
         start(args.data, args.live, False)
