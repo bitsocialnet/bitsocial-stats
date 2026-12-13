@@ -83,14 +83,14 @@ def _day(pool, bucket, hours, allowed):
                 for key, column in series.items():
                     column.append(values.get(key))
     if not timestamps:
-        raise ValueError(f"No public samples in day starting at hour {hours[0][0]}")
+        return None
     raw = json.dumps({"timestamps": timestamps, "series": series},
                      sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     return gzip.compress(raw, compresslevel=5, mtime=0)
 
 
 def export_minutes(root, bucket, through_day, allowed):
-    """Return {UTC midnight in seconds: path} for available days through through_day."""
+    """Map verified UTC days to files, or None when no public readings survived."""
     folder = root / "public-minutes"
     folder.mkdir(mode=0o700, exist_ok=True)
     days = {}
@@ -112,9 +112,19 @@ def export_minutes(root, bucket, through_day, allowed):
             receipt = folder / f"{day}.sha256"
             # Rebuild on late-arriving hours, allowlist changes or interrupted writes.
             source = hashlib.sha256(json.dumps([schema, hours]).encode()).hexdigest()
-            if (not path.is_file() or not receipt.is_file()
-                    or receipt.read_text() != source + ":" + hashlib.sha256(path.read_bytes()).hexdigest()):
+            saved = receipt.read_text() if receipt.is_file() else ""
+            if saved == source + ":empty":
+                files[day] = None
+                continue
+            if (not path.is_file() or
+                    saved != source + ":" + hashlib.sha256(path.read_bytes()).hexdigest()):
                 packed = _day(pool, bucket, hours, allowed)
+                if packed is None:
+                    # Only after every R2 object and zstd frame verified. A new
+                    # hour or changed allowlist invalidates this receipt.
+                    atomic(receipt, (source + ":empty").encode())
+                    files[day] = None
+                    continue
                 atomic(path, packed)
                 atomic(receipt, (source + ":" + hashlib.sha256(packed).hexdigest()).encode())
             files[day] = path

@@ -75,7 +75,7 @@ def day_parts(days, charts, minutes, allowed):
             raise ValueError(f"No public readings in day {day}")
         yield (f"history/{day}.json.gz", gzip.compress(encode(chart), compresslevel=5, mtime=0),
                day + slots[0] * 3600, day + slots[-1] * 3600)
-        if day in minutes:
+        if minutes.get(day) is not None:
             series = read_day(minutes[day].read_bytes(), day, "minutes", allowed)
             stamps = series["timestamps"]
             yield (f"minutes/{day}.json.gz", gzip.compress(encode(series), compresslevel=5, mtime=0),

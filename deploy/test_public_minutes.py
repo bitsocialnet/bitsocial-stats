@@ -108,6 +108,15 @@ class MinuteExportTest(unittest.TestCase):
         self.assertEqual(self.export()["series"], {PEERS: [1, 2], POSTS: [3, 4]})
         self.assertEqual(self.export([PEERS])["series"], {PEERS: [1, 2]})
 
+    def test_verified_empty_day_is_a_gap_and_late_samples_reopen_it(self):
+        self.add_hour(1, [("2026-12-12T01:01:00.000Z", b"")])
+        with redirect_stderr(io.StringIO()):
+            for _ in range(2):
+                self.assertEqual(export_minutes(self.root, self, DAY_START, {PEERS}), {DAY_START: None})
+            self.assertEqual(len(self.requests), 1)
+            self.add_hour(2, [("2026-12-12T02:02:00.000Z", snapshot(2))])
+            self.assertEqual(self.export([PEERS])["series"], {PEERS: [2]})
+
     def test_torn_monitor_samples_are_omitted(self):
         self.add_hour(1, [
             ("2026-12-12T01:01:00.000Z", b""),

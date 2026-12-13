@@ -99,6 +99,22 @@ class PublicRestoreTest(unittest.TestCase):
         for name, data in history(DECEMBER).items():
             self.assertEqual((self.target / name).read_bytes(), data)
 
+    def test_opt_in_gap_fill_preserves_local_readings_and_rejects_corrupt_files(self):
+        restore([self.archive()], self.target)
+        original = self.target / next(iter(self.files))
+        self.files = history(DECEMBER, 7)
+        self.files.update(history(DECEMBER + DAY, 9))
+        new = self.archive("new", {"days": 2, "end": DECEMBER + 2 * DAY - 1})
+        with self.assertRaisesRegex(ValueError, "Refusing to overwrite"):
+            restore([new], self.target)
+        restore([new], self.target, keep_existing=True)
+        self.assertEqual(original.read_bytes(), next(iter(history(DECEMBER).values())))
+        self.assertEqual((self.target / f"history/{DECEMBER + DAY}.json.gz").read_bytes(),
+                         next(iter(history(DECEMBER + DAY, 9).values())))
+        original.write_bytes(b"corrupt")
+        with self.assertRaises((ValueError, gzip.BadGzipFile)):
+            restore([new], self.target, keep_existing=True)
+
     def test_bad_checksums_metadata_and_coverage_are_rejected(self):
         for meta in ({"files": {next(iter(self.files)): "0" * 64}}, {"files": {}},
                      {"version": True}, {"days": 0}, {"id": "2026-11"},
