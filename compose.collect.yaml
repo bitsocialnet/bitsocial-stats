@@ -1,5 +1,21 @@
 # Overlay for the regular stack. Run via deploy/import_history.py --live.
 services:
+  # Supply the exact version expected by start-ipfs.js even when dist.ipfs.io
+  # is unreachable. Only the local collector uses this one-shot container.
+  kubo:
+    image: ipfs/kubo:v0.32.1
+    network_mode: none
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["cp /usr/local/bin/ipfs /bin-out/ipfs.tmp && mv /bin-out/ipfs.tmp /bin-out/ipfs"]
+    volumes:
+      - stats-ipfs-bin:/bin-out
+
+  ipfs:
+    depends_on:
+      kubo:
+        condition: service_completed_successfully
+
   monitor:
     image: stats-archive-monitor:local
     environment:

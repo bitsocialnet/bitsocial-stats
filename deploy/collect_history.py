@@ -2,18 +2,29 @@
 import time
 from pathlib import Path
 
-from chart_archive import HOUR, capture, read_api
+from chart_archive import HOUR, atomic, capture, read_api
 
 HISTORY = Path("/data/history")
+
+
+def first_hour(folder, now):
+    # The first Prometheus response can contain zeros for earlier hours.
+    # Keep the boundary on restart so an interrupted writer can catch up.
+    marker = folder / ".collection-start"
+    if not marker.exists():
+        atomic(marker, str(int(now) // HOUR * HOUR).encode())
+    return int(marker.read_text())
 
 
 def collect():
     def api(route, interval):
         return read_api(route, interval, origin="http://web:3000")
 
-    # A fresh Prometheus can return zeros for hours before it started.
-    # Never use these to rewrite the imported archive.
-    since = int(time.time()) // HOUR * HOUR
+    since = first_hour(HISTORY, time.time())
+    wait = since + HOUR + 360 - time.time()
+    if wait > 0:
+        print("Waiting for the first local hour to close")
+        time.sleep(wait)
     while True:
         try:
             newest = capture(HISTORY, time.time(), charts=HISTORY, api=api, since=since)

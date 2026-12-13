@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 from archive import Bucket, check_retention, sync_charts
 from chart_archive import DAY, HOUR, backfill, capture
+from collect_history import first_hour
 
 
 class ArchiveTests(unittest.TestCase):
@@ -33,6 +34,10 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(values["community/5chan/a.bso/posts"], 0)
         self.assertNotIn("overview/5chan/postsLastDay", values)
         self.assertNotIn("community/5chan/a.bso/online", values)
+
+    def test_self_host_keeps_first_hour_across_restarts(self):
+        self.assertEqual(first_hour(self.root, DAY + 17), DAY)
+        self.assertEqual(first_hour(self.root, DAY * 2), DAY)
 
     def test_keep_closed_hours_only_and_refuse_stale(self):
         def api(route, interval):
