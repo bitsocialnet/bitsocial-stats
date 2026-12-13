@@ -1,4 +1,5 @@
 import gzip
+import hashlib
 import io
 import json
 import tempfile
@@ -9,7 +10,7 @@ from zipfile import ZipFile
 
 from archive_format import DAY, encode, public_keys
 from import_history import download
-from publish_public import build_zip, prepare, publish
+from publish_public import build_zip, prepare, publish, recover_months
 from restore_public import restore
 
 JAN = 1767225600
@@ -17,6 +18,8 @@ JAN = 1767225600
 
 class Store:
     name = "bitsocial-stats"
+    class exceptions:
+        NoSuchKey = KeyError
 
     def __init__(self):
         self.objects = {}
@@ -37,6 +40,9 @@ class Store:
 
     def read(self, key):
         return io.BytesIO(b"bad" if self.corrupt else self.objects[key])
+
+    def get_object(self, Bucket, Key):
+        return {"Body": self.read(Key), "Metadata": {"sha256": hashlib.sha256(self.objects[Key]).hexdigest()}}
 
 
 class PublishTests(unittest.TestCase):
@@ -81,6 +87,27 @@ class PublishTests(unittest.TestCase):
             self.store.corrupt = True
             with self.assertRaises(ValueError):
                 download(self.root, ["all"])
+
+    def test_recover_lost_cache_from_exact_r2_bytes(self):
+        cache = self.root / "replacement"
+        cache.mkdir()
+        def recover():
+            recover_months(cache, JAN, self.charts, self.store, self.store.name, self.catalog)
+        recover()
+        self.assertEqual(list(cache.iterdir()), [])
+        publish(self.files, self.store, self.store, self.catalog, JAN + DAY)
+        self.store.corrupt = True
+        with self.assertRaisesRegex(ValueError, "Cannot verify"):
+            recover()
+        self.assertEqual(list(cache.iterdir()), [])
+        self.store.corrupt = False
+        recover()
+        for path, item in self.files[1:]:
+            self.assertEqual((cache / path.name).read_bytes(), path.read_bytes())
+        self.catalog.unlink()
+        (cache / "2025-12.zip").unlink()
+        recover()
+        self.assertEqual((cache / "2025-12.zip").read_bytes(), self.files[-1][0].read_bytes())
 
     def test_final_month_acquires_last_day_and_preserves_prior_imports(self):
         start = JAN - 2 * DAY

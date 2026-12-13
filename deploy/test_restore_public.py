@@ -1,3 +1,4 @@
+import errno
 import gzip
 import hashlib
 import stat
@@ -58,6 +59,22 @@ class PublicRestoreTest(unittest.TestCase):
         before = sample.stat().st_ino
         self.assertEqual(restore([full, full], self.target), 2)
         self.assertEqual(before, sample.stat().st_ino)
+
+    def test_drive_without_hard_links_and_concurrent_writer(self):
+        path = self.archive()
+        name = next(iter(self.files))
+        with patch("restore_public.os.link", side_effect=OSError(errno.ENOTSUP, "unsupported")):
+            self.assertEqual(restore([path], self.target), 1)
+        self.assertEqual((self.target / name).read_bytes(), self.files[name])
+
+        def race(source, dest):
+            dest.write_bytes(b"another import")
+            raise OSError(errno.EPERM, "unsupported")
+
+        other = self.root / "race"
+        with patch("restore_public.os.link", side_effect=race), self.assertRaises(FileExistsError):
+            restore([path], other)
+        self.assertEqual((other / name).read_bytes(), b"another import")
 
     def test_merge_months(self):
         dec = self.archive("dec", {"id": "2026-12"})

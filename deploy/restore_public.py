@@ -1,5 +1,6 @@
 """Validate public archives before installing any data into a self-hosted instance."""
 
+import errno
 import gzip
 import hashlib
 import json
@@ -125,5 +126,22 @@ def restore(paths, target):
                 with (staging / name).open("rb") as data:
                     shutil.copyfileobj(data, tmp)
                 tmp.flush()
-                os.link(tmp.name, out)
+                try:
+                    os.link(tmp.name, out)
+                except OSError as error:
+                    if error.errno not in {errno.ENOTSUP, errno.EOPNOTSUPP, errno.EPERM,
+                                           errno.EACCES, errno.ENOSYS, errno.EXDEV, errno.EINVAL}:
+                        raise
+                    # exFAT and some network drives do not support hard links.
+                    # Exclusive creation still protects a concurrent import.
+                    tmp.seek(0)
+                    with out.open("xb") as dest:
+                        try:
+                            shutil.copyfileobj(tmp, dest)
+                            dest.flush()
+                            os.fsync(dest.fileno())
+                        except BaseException:
+                            dest.close()
+                            out.unlink(missing_ok=True)
+                            raise
     return sum(name.startswith("history/") for name in checksums)

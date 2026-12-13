@@ -9,6 +9,7 @@ import os
 import tempfile
 import time
 from collections import defaultdict
+from contextlib import closing
 from datetime import datetime, timezone
 from itertools import chain
 from pathlib import Path
@@ -91,6 +92,44 @@ def combine(months):
                 yield name, data, item["start"], item["end"]
 
 
+def recover_months(directory, through, charts, client, bucket, destination):
+    # A closed month is immutable. Rebuilding from current inputs can change its
+    # checksum (including ZIP order, compression, filters or README revisions).
+    previous = json.loads(destination.read_bytes()) if destination.exists() else {}
+    known = {item["id"]: item for item in previous.get("files", [])}
+    for label in sorted({month(day) for day in charts if day <= through}):
+        path = directory / (label + ".zip")
+        if path.exists():
+            continue
+        item = known.get(label)
+        if item and not item["closed"]:
+            key = f"public/v1/slots/{previous['slot']}/current.zip"
+        elif label < month(through + DAY):
+            key = f"public/v1/months/bitsocial-stats-{label}.zip"
+        else:
+            continue
+        try:
+            result = client.get_object(Bucket=bucket, Key=key)
+        except client.exceptions.NoSuchKey:
+            if item:
+                raise
+            continue  # First publication for that month.
+        with closing(result["Body"]) as data, tempfile.TemporaryDirectory(dir=directory) as tmp:
+            temp = Path(tmp) / path.name
+            digest = hashlib.sha256()
+            with temp.open("wb") as out:
+                for chunk in iter(lambda: data.read(1024 * 1024), b""):
+                    digest.update(chunk)
+                    out.write(chunk)
+            if (digest.hexdigest() != result["Metadata"].get("sha256") or
+                    (item and digest.hexdigest() != item["sha256"])):
+                raise ValueError(f"Cannot verify recovered month {label}")
+            with ZipFile(temp) as z:
+                if json.loads(z.read("manifest.json"))["id"] != label:
+                    raise ValueError("Wrong month in recovered ZIP")
+            os.replace(temp, path)
+
+
 def prepare(directory, through, charts, minutes, allowed):
     grouped = defaultdict(list)
     for day in sorted(charts):
@@ -161,7 +200,7 @@ def publish(files, bucket, client, destination, now):
         }, ExpiresIn=LIFETIME)
     if not by_id.keys() <= signed.keys() or files[0][1]["end"] < by_id.get("all", {}).get("end", 0):
         raise ValueError("Refusing to shrink public history")
-    catalog = dict(version=1, generatedAt=datetime.fromtimestamp(now, timezone.utc).isoformat(),
+    catalog = dict(version=1, bucket=bucket.name, generatedAt=datetime.fromtimestamp(now, timezone.utc).isoformat(),
                    files=[item for _, item in files], signed=signed, expires=now+LIFETIME, slot=slot)
     atomic(destination, encode(catalog))
 
@@ -196,6 +235,7 @@ def main():
         for day, path in charts.items():
             if day <= through and hashlib.sha256(path.read_bytes()).hexdigest() != receipts.get(str(day)):
                 raise ValueError(f"Unverified chart day {day}")
+        recover_months(directory, through, charts, bucket.client, bucket.name, CATALOG)
         files = prepare(directory, through, charts, minutes, allowed)
         for path, item in files:
             print(path.name, item["days"], "days", item["bytes"], "bytes", item["sha256"], flush=True)

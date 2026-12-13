@@ -4,9 +4,19 @@ import { renderDownloadsPage } from "./downloads-page.mjs";
 // The scheduled exporter signs only completed, public ZIPs. No bucket credentials,
 // arbitrary keys, or user-supplied redirect targets are accepted by the server.
 export function readCatalog(source) {
-  const { version, generatedAt, expires, files, signed, slot } = JSON.parse(source);
+  const {
+    version,
+    generatedAt,
+    expires,
+    files,
+    signed,
+    slot,
+    bucket = "bitsocial-stats",
+  } = JSON.parse(source);
   if (
     version !== 1 ||
+    typeof bucket !== "string" ||
+    !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket) ||
     ![0, 1].includes(slot) ||
     !Number.isSafeInteger(expires) ||
     !Array.isArray(files) ||
@@ -36,7 +46,7 @@ export function readCatalog(source) {
         target.username ||
         target.password ||
         !/^[a-f0-9]{32}(?:\.(?:eu|us|fedramp))?\.r2\.cloudflarestorage\.com$/.test(target.host) ||
-        target.pathname !== "/bitsocial-stats/public/v1/" + key ||
+        target.pathname !== "/" + bucket + "/public/v1/" + key ||
         !target.searchParams.has("X-Amz-Signature")
       )
         throw Error("Bad archive destination");

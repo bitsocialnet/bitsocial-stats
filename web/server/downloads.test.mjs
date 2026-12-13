@@ -28,6 +28,17 @@ const input = (target = signed) =>
     ],
   });
 
+test("accept the configured R2 bucket and reject bucket or key substitutions", () => {
+  const source = JSON.parse(input(signed.replace("bitsocial-stats", "another-store")));
+  assert.throws(() => readCatalog(JSON.stringify(source)));
+  source.bucket = "another-store";
+  const catalog = readCatalog(JSON.stringify(source));
+  assert.equal(catalog.redirects.size, 1);
+  assert.equal(catalog.manifest.bucket, undefined);
+  source.bucket = "another-store/../private";
+  assert.throws(() => readCatalog(JSON.stringify(source)));
+});
+
 test("only allow signed ZIPs under the public export prefix", () => {
   for (const path of [
     "https://example.com/",
