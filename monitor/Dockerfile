@@ -1,4 +1,4 @@
-FROM node:22.23.4-bookworm-slim
+FROM node:24.24.0-bookworm-slim
 
 # The repository lives under /app/stats in the image, where the monorepo's stats/ directory was, so
 # the in-container paths the Compose files, volumes and host tooling use did not change when stats

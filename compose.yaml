@@ -128,7 +128,7 @@ services:
       - stats-grafana-data:/var/lib/grafana
 
   grafana-bootstrap:
-    image: node:22.23.4-alpine
+    image: node:24.24.0-alpine
     depends_on:
       grafana:
         condition: service_started

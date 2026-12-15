@@ -21,6 +21,6 @@
     "world-atlas": "2.0.2"
   },
   "engines": {
-    "node": "22.x"
+    "node": "24.24.x"
   }
 }
