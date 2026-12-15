@@ -82,17 +82,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@bitsocial/bso-resolver@npm:0.2.0":
-  version: 0.2.0
-  resolution: "@bitsocial/bso-resolver@npm:0.2.0"
+"@bitsocial/bso-resolver@npm:0.3.2":
+  version: 0.3.2
+  resolution: "@bitsocial/bso-resolver@npm:0.3.2"
   dependencies:
-    viem: "npm:2.58.8"
+    viem: "npm:2.58.10"
   peerDependencies:
-    "@pkcprotocol/pkc-js": ">=0.0.165"
+    "@pkcprotocol/pkc-js": ">=0.0.175"
   peerDependenciesMeta:
     "@pkcprotocol/pkc-js":
       optional: true
-  checksum: 10c0/4cb1cb7b8e450143bda399a32480db7ad405b1ae62d35e5392427ea6122a078becfe899efdab86ef29b86ba80ec304690c8ff41daa027ac5eac7f7fea7cd723b
+  checksum: 10c0/1c52ceedc6b8a9db457bb941a40d606dab5a4918c42e344da2523cffec606338db1ceb4ac620012520017027cc22af80ba12e08c39e4250491fa027bdfad4fd0
   languageName: node
   linkType: hard
 
@@ -100,7 +100,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@bitsocial/stats-monitor@workspace:monitor"
   dependencies:
-    "@bitsocial/bso-resolver": "npm:0.2.0"
+    "@bitsocial/bso-resolver": "npm:0.3.2"
     "@chainsafe/libp2p-noise": "npm:17.0.0"
     "@chainsafe/libp2p-yamux": "npm:8.0.1"
     "@helia/block-brokers": "npm:5.2.4"
@@ -110,7 +110,7 @@ __metadata:
     "@libp2p/tcp": "npm:10.1.16"
     "@libp2p/websockets": "npm:10.1.21"
     "@multiformats/multiaddr": "npm:12.5.1"
-    "@pkcprotocol/pkc-js": "npm:0.0.172"
+    "@pkcprotocol/pkc-js": "npm:0.0.189"
     "@pkcprotocol/pkc-logger": "npm:0.3.1"
     "@xhmikosr/decompress": "npm:11.1.4"
     cborg: "npm:1.9.6"
@@ -3412,9 +3412,47 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@pkcprotocol/pkc-js@npm:0.0.172":
-  version: 0.0.172
-  resolution: "@pkcprotocol/pkc-js@npm:0.0.172"
+"@pkcprotocol/kubo-rpc-client@npm:7.1.0-pkc.10":
+  version: 7.1.0-pkc.10
+  resolution: "@pkcprotocol/kubo-rpc-client@npm:7.1.0-pkc.10"
+  dependencies:
+    "@ipld/dag-cbor": "npm:^10.0.1"
+    "@ipld/dag-json": "npm:^11.0.0"
+    "@ipld/dag-pb": "npm:^4.0.0"
+    "@libp2p/crypto": "npm:^5.0.0"
+    "@libp2p/interface": "npm:^3.0.2"
+    "@libp2p/logger": "npm:^6.0.5"
+    "@libp2p/peer-id": "npm:^6.0.3"
+    "@multiformats/multiaddr": "npm:^13.0.1"
+    "@multiformats/multiaddr-to-uri": "npm:^12.0.0"
+    any-signal: "npm:4.2.0"
+    blob-to-it: "npm:^3.0.0"
+    browser-readablestream-to-it: "npm:^2.0.5"
+    dag-jose: "npm:^5.0.0"
+    err-code: "npm:^3.0.1"
+    ipfs-unixfs: "npm:^13.0.0"
+    iso-url: "npm:^1.2.1"
+    it-all: "npm:^3.0.4"
+    it-first: "npm:^3.0.4"
+    it-glob: "npm:^3.0.1"
+    it-last: "npm:^3.0.4"
+    it-map: "npm:^3.0.5"
+    it-peekable: "npm:^3.0.3"
+    it-to-stream: "npm:^1.0.0"
+    merge-options: "npm:^3.0.4"
+    multiformats: "npm:^14.0.0"
+    nanoid: "npm:^5.0.7"
+    parse-duration: "npm:^2.1.2"
+    uint8arrays: "npm:^6.1.1"
+    undici: "npm:8.14.1"
+    wherearewe: "npm:^2.0.1"
+  checksum: 10c0/b39ca00f604aff47a82f13279dc4f977ac88ec56392e833876eedc7437eb8f778450e6d31cb352a4da3491aed55993fb3c490d84f0fe3b1aa829a96e68784209
+  languageName: node
+  linkType: hard
+
+"@pkcprotocol/pkc-js@npm:0.0.189":
+  version: 0.0.189
+  resolution: "@pkcprotocol/pkc-js@npm:0.0.189"
   dependencies:
     "@enhances/with-resolvers": "npm:0.0.5"
     "@helia/bitswap": "npm:4.0.20"
@@ -3436,6 +3474,7 @@ __metadata:
     "@multiformats/murmur3": "npm:2.2.5"
     "@noble/curves": "npm:2.4.0"
     "@noble/hashes": "npm:2.4.0"
+    "@pkcprotocol/kubo-rpc-client": "npm:7.1.0-pkc.10"
     "@pkcprotocol/pkc-logger": "npm:0.3.1"
     "@types/better-sqlite3": "npm:7.6.13"
     assert: "npm:2.1.0"
@@ -3457,13 +3496,12 @@ __metadata:
     it-last: "npm:3.0.11"
     js-sha256: "npm:0.11.1"
     js-sha512: "npm:0.9.0"
-    kubo-rpc-client: "npm:7.1.0"
     libp2p: "npm:3.5.1"
     limiter-es6-compat: "npm:2.1.2"
     localforage: "npm:1.10.0"
     lodash.merge: "npm:4.6.2"
     multiformats: "npm:14.0.7"
-    node-forge: "npm:1.4.2"
+    node-forge: "npm:1.4.4"
     open-graph-scraper: "npm:6.11.0"
     p-limit: "npm:7.3.0"
     p-retry: "npm:8.0.0"
@@ -3478,11 +3516,11 @@ __metadata:
     tinycache: "npm:1.1.2"
     ts-custom-error: "npm:3.3.1"
     uint8arrays: "npm:6.1.1"
-    undici: "npm:8.12.3"
+    undici: "npm:8.14.1"
     uuid: "npm:14.0.3"
-    ws: "npm:8.22.0"
+    ws: "npm:8.23.1"
     zod: "npm:4.6.7"
-  checksum: 10c0/d0b6dc77696ac380718ef2ffbb05b168409d11156d6db6dab6d24c257b3d08a126cec9c99d2fc40d36792d8797cd9a2c3c925ca46d0cb14c050f55bf3e4418bb
+  checksum: 10c0/7a7e73339600fa15896023e54fa98767a11eecf916d6dddff50ff78b804893299f30a8c255d342a74db1a5fc34be9e8c3c3be40c552b61169e799d8ac5db7d26
   languageName: node
   linkType: hard
 
@@ -4236,7 +4274,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"any-signal@npm:^4.1.1, any-signal@npm:^4.2.0":
+"any-signal@npm:4.2.0, any-signal@npm:^4.1.1, any-signal@npm:^4.2.0":
   version: 4.2.0
   resolution: "any-signal@npm:4.2.0"
   checksum: 10c0/765b8fd5270320bb1fd612cc9890cecb58ab044adc6d20e5ed35a2fc0d63fc09ec50abf513a2b75ef5fb9a81666dcdf60eb2b28f281d09859c06f8d10c9d3b34
@@ -7964,45 +8002,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"kubo-rpc-client@npm:7.1.0":
-  version: 7.1.0
-  resolution: "kubo-rpc-client@npm:7.1.0"
-  dependencies:
-    "@ipld/dag-cbor": "npm:^10.0.1"
-    "@ipld/dag-json": "npm:^11.0.0"
-    "@ipld/dag-pb": "npm:^4.0.0"
-    "@libp2p/crypto": "npm:^5.0.0"
-    "@libp2p/interface": "npm:^3.0.2"
-    "@libp2p/logger": "npm:^6.0.5"
-    "@libp2p/peer-id": "npm:^6.0.3"
-    "@multiformats/multiaddr": "npm:^13.0.1"
-    "@multiformats/multiaddr-to-uri": "npm:^12.0.0"
-    any-signal: "npm:^4.1.1"
-    blob-to-it: "npm:^3.0.0"
-    browser-readablestream-to-it: "npm:^2.0.5"
-    dag-jose: "npm:^5.0.0"
-    electron-fetch: "npm:^1.9.1"
-    err-code: "npm:^3.0.1"
-    ipfs-unixfs: "npm:^13.0.0"
-    iso-url: "npm:^1.2.1"
-    it-all: "npm:^3.0.4"
-    it-first: "npm:^3.0.4"
-    it-glob: "npm:^3.0.1"
-    it-last: "npm:^3.0.4"
-    it-map: "npm:^3.0.5"
-    it-peekable: "npm:^3.0.3"
-    it-to-stream: "npm:^1.0.0"
-    merge-options: "npm:^3.0.4"
-    multiformats: "npm:^14.0.0"
-    nanoid: "npm:^5.0.7"
-    parse-duration: "npm:^2.1.2"
-    stream-to-it: "npm:^1.0.1"
-    uint8arrays: "npm:^6.1.1"
-    wherearewe: "npm:^2.0.1"
-  checksum: 10c0/aa85ea094a65086f5cde4e38456712935cd9a95eba42b0327ff677b4d691a97c588a4a633891abc21c78721c737015fa5709a964a39e54f6d607cb4d06ab39f9
-  languageName: node
-  linkType: hard
-
 "libp2p-crypto@npm:^0.21.0":
   version: 0.21.2
   resolution: "libp2p-crypto@npm:0.21.2"
@@ -11471,6 +11470,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"undici@npm:8.14.1":
+  version: 8.14.1
+  resolution: "undici@npm:8.14.1"
+  checksum: 10c0/ce604ad22d8387b49a97d4e264f7ced1ec8468129baed6da7a9787ee5c90738726d6f14cfc70b983e23c4911df9c6b2f5b4a321ee85520598c0f755e01692d76
+  languageName: node
+  linkType: hard
+
 "universalify@npm:^2.0.0":
   version: 2.0.1
   resolution: "universalify@npm:2.0.1"
@@ -11582,9 +11588,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"viem@npm:2.58.8":
-  version: 2.58.8
-  resolution: "viem@npm:2.58.8"
+"viem@npm:2.58.10":
+  version: 2.58.10
+  resolution: "viem@npm:2.58.10"
   dependencies:
     "@noble/curves": "npm:1.9.1"
     "@noble/hashes": "npm:1.8.0"
@@ -11593,7 +11599,7 @@ __metadata:
     abitype: "npm:1.2.3"
     isows: "npm:1.0.7"
     ox: "npm:0.14.67"
-    ws: "npm:8.21.0"
+    ws: "npm:8.23.1"
   peerDependencies:
     mppx: ">=0.17.0"
     typescript: ">=5.0.4"
@@ -11602,7 +11608,7 @@ __metadata:
       optional: true
     typescript:
       optional: true
-  checksum: 10c0/ee3c9258c93200eef9ff19ca60e58a63d32354edfba671eb05ac6454eb988bf173ed07651a1de2acf2caf8f94d6b867e241b27eec791cd9f6bb6d6699f373711
+  checksum: 10c0/db4bd0e377c46ff6a0efcca6e436f47d06933b3fe802f69df79af9f2d3cfd52c82ef3c73448b954725680bf8160a2ab68535f4d49e1b1822be5c1ca46d035592
   languageName: node
   linkType: hard
 

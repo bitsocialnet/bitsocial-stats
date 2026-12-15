@@ -138,7 +138,7 @@ services:
       - bitsocial-stats-grafana-data:/var/lib/grafana
 
   grafana-bootstrap:
-    image: node:22.23.4-alpine
+    image: node:24.24.0-alpine
     logging: *json-log-rotation
     depends_on:
       grafana:
