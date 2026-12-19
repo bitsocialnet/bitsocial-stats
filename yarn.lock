@@ -110,7 +110,7 @@ __metadata:
     "@libp2p/tcp": "npm:10.1.16"
     "@libp2p/websockets": "npm:10.1.21"
     "@multiformats/multiaddr": "npm:12.5.1"
-    "@pkcprotocol/pkc-js": "npm:0.0.189"
+    "@pkcprotocol/pkc-js": "npm:0.0.194"
     "@pkcprotocol/pkc-logger": "npm:0.3.1"
     "@xhmikosr/decompress": "npm:11.1.4"
     cborg: "npm:1.9.6"
@@ -3412,9 +3412,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@pkcprotocol/kubo-rpc-client@npm:7.1.0-pkc.10":
-  version: 7.1.0-pkc.10
-  resolution: "@pkcprotocol/kubo-rpc-client@npm:7.1.0-pkc.10"
+"@pkcprotocol/kubo-rpc-client@npm:7.1.0-pkc.11":
+  version: 7.1.0-pkc.11
+  resolution: "@pkcprotocol/kubo-rpc-client@npm:7.1.0-pkc.11"
   dependencies:
     "@ipld/dag-cbor": "npm:^10.0.1"
     "@ipld/dag-json": "npm:^11.0.0"
@@ -3446,13 +3446,13 @@ __metadata:
     uint8arrays: "npm:^6.1.1"
     undici: "npm:8.14.1"
     wherearewe: "npm:^2.0.1"
-  checksum: 10c0/b39ca00f604aff47a82f13279dc4f977ac88ec56392e833876eedc7437eb8f778450e6d31cb352a4da3491aed55993fb3c490d84f0fe3b1aa829a96e68784209
+  checksum: 10c0/b7506bb7c9a4791bcbdb7848e4f003e3fe2e749a95e2c1a5f362b371a5cf95e6818a41e49f8363d1204170c5aa025a49f7b648b56cd61405a77d0fe7ca0bc712
   languageName: node
   linkType: hard
 
-"@pkcprotocol/pkc-js@npm:0.0.189":
-  version: 0.0.189
-  resolution: "@pkcprotocol/pkc-js@npm:0.0.189"
+"@pkcprotocol/pkc-js@npm:0.0.194":
+  version: 0.0.194
+  resolution: "@pkcprotocol/pkc-js@npm:0.0.194"
   dependencies:
     "@enhances/with-resolvers": "npm:0.0.5"
     "@helia/bitswap": "npm:4.0.20"
@@ -3474,7 +3474,7 @@ __metadata:
     "@multiformats/murmur3": "npm:2.2.5"
     "@noble/curves": "npm:2.4.0"
     "@noble/hashes": "npm:2.4.0"
-    "@pkcprotocol/kubo-rpc-client": "npm:7.1.0-pkc.10"
+    "@pkcprotocol/kubo-rpc-client": "npm:7.1.0-pkc.11"
     "@pkcprotocol/pkc-logger": "npm:0.3.1"
     "@types/better-sqlite3": "npm:7.6.13"
     assert: "npm:2.1.0"
@@ -3520,7 +3520,7 @@ __metadata:
     uuid: "npm:14.0.3"
     ws: "npm:8.23.1"
     zod: "npm:4.6.7"
-  checksum: 10c0/7a7e73339600fa15896023e54fa98767a11eecf916d6dddff50ff78b804893299f30a8c255d342a74db1a5fc34be9e8c3c3be40c552b61169e799d8ac5db7d26
+  checksum: 10c0/a0da959a73a56ca1d3fbbd5c21546e98f5a831e07cbf07d17c422f8bc38798953e3c53e3dae7ead2a1be5c8f0954dfa4e370e15708345edc196046603f178bc8
   languageName: node
   linkType: hard
 
