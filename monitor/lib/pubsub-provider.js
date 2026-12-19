@@ -135,8 +135,7 @@ const getPublishStats = async (pubsubProviderUrl) => {
 };
 // test
 // debug(await getPublishStats('https://pubsubprovider.xyz/api/v0'))
-// debug(await getPublishStats('https://rannithepleb.com/api/v0'))
-// debug(await getPublishStats('https://plebpubsub.xyz/api/v0'))
+// debug(await getPublishStats('https://pubsub.routing.lol/api/v0'))
 // debug(await getPublishStats('https://example.com.xyz/api/v0'))
 // monitorPubsubProviders()
 

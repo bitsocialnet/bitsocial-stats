@@ -1129,7 +1129,7 @@
       "type": "state-timeline",
       "id": 14,
       "gridPos": {
-        "h": 12,
+        "h": 11,
         "w": 12,
         "x": 0,
         "y": 31
@@ -1211,7 +1211,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (http_router_url) (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_success{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://peers\\\\.forumindex\\\\.com|https://peers\\\\.plebpubsub\\\\.xyz|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}))",
+          "expr": "max by (http_router_url) (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_success{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}))",
           "instant": false,
           "legendFormat": "Router · {{http_router_url}}",
           "range": true,
@@ -1243,7 +1243,7 @@
       "type": "state-timeline",
       "id": 15,
       "gridPos": {
-        "h": 12,
+        "h": 11,
         "w": 12,
         "x": 12,
         "y": 31
@@ -1343,7 +1343,7 @@
             "h": 9,
             "w": 24,
             "x": 0,
-            "y": 44
+            "y": 43
           }
         },
         {
@@ -1402,7 +1402,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "avg by (http_router_url) (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_duration_seconds{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://peers\\\\.forumindex\\\\.com|https://peers\\\\.plebpubsub\\\\.xyz|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}) and (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_success{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://peers\\\\.forumindex\\\\.com|https://peers\\\\.plebpubsub\\\\.xyz|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}) == 1))",
+              "expr": "avg by (http_router_url) (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_duration_seconds{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}) and (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_success{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}) == 1))",
               "instant": false,
               "legendFormat": "{{http_router_url}}",
               "range": true,
@@ -1425,7 +1425,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 53
+            "y": 52
           }
         },
         {
@@ -1484,7 +1484,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(count by (http_router_url) ((max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_provider_count{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://peers\\\\.forumindex\\\\.com|https://peers\\\\.plebpubsub\\\\.xyz|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}) > 0) and (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_success{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://peers\\\\.forumindex\\\\.com|https://peers\\\\.plebpubsub\\\\.xyz|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}) == 1)) or count by (http_router_url) (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_success{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://peers\\\\.forumindex\\\\.com|https://peers\\\\.plebpubsub\\\\.xyz|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"})) * 0) / count by (http_router_url) (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_success{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://peers\\\\.forumindex\\\\.com|https://peers\\\\.plebpubsub\\\\.xyz|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}))",
+              "expr": "(count by (http_router_url) ((max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_provider_count{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}) > 0) and (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_success{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}) == 1)) or count by (http_router_url) (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_success{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"})) * 0) / count by (http_router_url) (max without(instance, job, service, subplebbit_address) (bitsocial_stats_http_router_last_community_ipns_get_providers_fetch_success{http_router_url=~\"https://peers\\\\.pleb\\\\.bot|https://routing\\\\.lol|https://routerofbitsocial\\\\.xyz|https://bsotracker\\\\.online\"}))",
               "instant": false,
               "legendFormat": "{{http_router_url}}",
               "range": true,
@@ -1507,7 +1507,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 53
+            "y": 52
           }
         },
         {
@@ -1589,7 +1589,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 61
+            "y": 60
           }
         }
       ],
@@ -1600,7 +1600,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 42
       }
     },
     {
@@ -1682,7 +1682,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "max without(instance, job, service, subplebbit_address) (bitsocial_stats_ipfs_gateway_last_comment_fetch_success{ipfs_gateway_url=~\"https://ipfsgateway\\\\.xyz|https://gateway\\\\.plebpubsub\\\\.xyz|https://gateway\\\\.forumindex\\\\.com\"})",
+              "expr": "max without(instance, job, service, subplebbit_address) (bitsocial_stats_ipfs_gateway_last_comment_fetch_success{ipfs_gateway_url=~\"https://ipfsgateway\\\\.xyz|https://gateway\\\\.routing\\\\.lol|https://gateway\\\\.routerofbitsocial\\\\.xyz\"})",
               "instant": false,
               "legendFormat": "Gateway · {{ipfs_gateway_url}}",
               "range": true,
@@ -1694,7 +1694,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "min by (pubsub_provider_url) ({__name__=~\"bitsocial_stats_pubsub_provider_last_(publish|subscribe)_success\",pubsub_provider_url=~\"https://pubsubprovider\\\\.xyz/api/v0|https://plebpubsub\\\\.xyz/api/v0|https://rannithepleb\\\\.com/api/v0\"})",
+              "expr": "min by (pubsub_provider_url) ({__name__=~\"bitsocial_stats_pubsub_provider_last_(publish|subscribe)_success\",pubsub_provider_url=~\"https://pubsubprovider\\\\.xyz/api/v0|https://pubsub\\\\.routing\\\\.lol/api/v0\"})",
               "instant": false,
               "legendFormat": "Pubsub · {{pubsub_provider_url}}",
               "range": true,
@@ -1714,10 +1714,10 @@
           "type": "state-timeline",
           "id": 22,
           "gridPos": {
-            "h": 7,
+            "h": 6,
             "w": 24,
             "x": 0,
-            "y": 45
+            "y": 44
           }
         },
         {
@@ -1776,7 +1776,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "max without(instance, job, service, subplebbit_address) (bitsocial_stats_ipfs_gateway_last_comment_fetch_duration_seconds{ipfs_gateway_url=~\"https://ipfsgateway\\\\.xyz|https://gateway\\\\.plebpubsub\\\\.xyz|https://gateway\\\\.forumindex\\\\.com\"}) and (max without(instance, job, service, subplebbit_address) (bitsocial_stats_ipfs_gateway_last_comment_fetch_success{ipfs_gateway_url=~\"https://ipfsgateway\\\\.xyz|https://gateway\\\\.plebpubsub\\\\.xyz|https://gateway\\\\.forumindex\\\\.com\"}) == 1)",
+              "expr": "max without(instance, job, service, subplebbit_address) (bitsocial_stats_ipfs_gateway_last_comment_fetch_duration_seconds{ipfs_gateway_url=~\"https://ipfsgateway\\\\.xyz|https://gateway\\\\.routing\\\\.lol|https://gateway\\\\.routerofbitsocial\\\\.xyz\"}) and (max without(instance, job, service, subplebbit_address) (bitsocial_stats_ipfs_gateway_last_comment_fetch_success{ipfs_gateway_url=~\"https://ipfsgateway\\\\.xyz|https://gateway\\\\.routing\\\\.lol|https://gateway\\\\.routerofbitsocial\\\\.xyz\"}) == 1)",
               "instant": false,
               "legendFormat": "{{ipfs_gateway_url}}",
               "range": true,
@@ -1799,7 +1799,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 52
+            "y": 50
           }
         },
         {
@@ -1858,7 +1858,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "max without(instance, job, service, subplebbit_address) (bitsocial_stats_pubsub_provider_last_publish_duration_seconds{pubsub_provider_url=~\"https://pubsubprovider\\\\.xyz/api/v0|https://plebpubsub\\\\.xyz/api/v0|https://rannithepleb\\\\.com/api/v0\"}) and (max without(instance, job, service, subplebbit_address) (bitsocial_stats_pubsub_provider_last_publish_success{pubsub_provider_url=~\"https://pubsubprovider\\\\.xyz/api/v0|https://plebpubsub\\\\.xyz/api/v0|https://rannithepleb\\\\.com/api/v0\"}) == 1)",
+              "expr": "max without(instance, job, service, subplebbit_address) (bitsocial_stats_pubsub_provider_last_publish_duration_seconds{pubsub_provider_url=~\"https://pubsubprovider\\\\.xyz/api/v0|https://pubsub\\\\.routing\\\\.lol/api/v0\"}) and (max without(instance, job, service, subplebbit_address) (bitsocial_stats_pubsub_provider_last_publish_success{pubsub_provider_url=~\"https://pubsubprovider\\\\.xyz/api/v0|https://pubsub\\\\.routing\\\\.lol/api/v0\"}) == 1)",
               "instant": false,
               "legendFormat": "{{pubsub_provider_url}}",
               "range": true,
@@ -1881,7 +1881,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 52
+            "y": 50
           }
         },
         {
@@ -1940,7 +1940,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "max without(instance, job, service, subplebbit_address) (bitsocial_stats_pubsub_provider_last_subscribe_duration_seconds{pubsub_provider_url=~\"https://pubsubprovider\\\\.xyz/api/v0|https://plebpubsub\\\\.xyz/api/v0|https://rannithepleb\\\\.com/api/v0\"}) and (max without(instance, job, service, subplebbit_address) (bitsocial_stats_pubsub_provider_last_subscribe_success{pubsub_provider_url=~\"https://pubsubprovider\\\\.xyz/api/v0|https://plebpubsub\\\\.xyz/api/v0|https://rannithepleb\\\\.com/api/v0\"}) == 1)",
+              "expr": "max without(instance, job, service, subplebbit_address) (bitsocial_stats_pubsub_provider_last_subscribe_duration_seconds{pubsub_provider_url=~\"https://pubsubprovider\\\\.xyz/api/v0|https://pubsub\\\\.routing\\\\.lol/api/v0\"}) and (max without(instance, job, service, subplebbit_address) (bitsocial_stats_pubsub_provider_last_subscribe_success{pubsub_provider_url=~\"https://pubsubprovider\\\\.xyz/api/v0|https://pubsub\\\\.routing\\\\.lol/api/v0\"}) == 1)",
               "instant": false,
               "legendFormat": "{{pubsub_provider_url}}",
               "range": true,
@@ -1963,7 +1963,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 52
+            "y": 50
           }
         }
       ],
@@ -1974,7 +1974,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 44
+        "y": 43
       }
     }
   ],

@@ -21,14 +21,18 @@ const ipfsClientVersion = "0.32.1";
 
 // list of http routers to use
 const envHttpRouterUrls = process.env.HTTP_ROUTER_URLS
-  ? process.env.HTTP_ROUTER_URLS.split(",").map((url) => url.trim())
+  ? process.env.HTTP_ROUTER_URLS.split(",")
+      .map((url) => url.trim().replace(/\/+$/, ""))
+      .filter(Boolean)
   : [];
 const httpRouterUrls = [
-  "https://routing.lol",
-  "https://peers.pleb.bot",
-  "https://peers.plebpubsub.xyz",
-  "https://peers.forumindex.com",
-  ...envHttpRouterUrls,
+  ...new Set([
+    "https://peers.pleb.bot",
+    "https://routing.lol",
+    "https://routerofbitsocial.xyz",
+    "https://bsotracker.online",
+    ...envHttpRouterUrls,
+  ]),
 ];
 
 const architecture = arch();
