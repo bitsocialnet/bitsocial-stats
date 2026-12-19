@@ -1,9 +1,26 @@
-[![License](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](./LICENSE)
-[![Commitizen friendly](https://img.shields.io/badge/commitizen-friendly-brightgreen.svg)](http://commitizen.github.io/cz-cli/)
+<h1 align="center">
+  <img src="web/public/logos/bitsocial.webp" alt="" width="52" align="middle">
+  <img src="docs/readme/wordmark.svg" alt="Bitsocial Stats" width="232" align="middle">
+</h1>
 
-# Bitsocial Stats
+<p align="center">See which communities are online and compare posting activity across 5chan and Seedit.</p>
 
-The Bitsocial network stats stack behind `https://stats.bitsocial.net/`. It moved here, with its history, from the `stats/` directory of the [`bitsocial-web`](https://github.com/bitsocialnet/bitsocial-web) monorepo.
+<p align="center">
+  <strong><a href="https://stats.bitsocial.net/">Live dashboard</a></strong> ·
+  <a href="https://stats.bitsocial.net/5chan">5chan</a> ·
+  <a href="https://stats.bitsocial.net/seedit">Seedit</a> ·
+  <a href="https://stats.bitsocial.net/downloads">Data</a> ·
+  <a href="web/README.md">API</a>
+</p>
+
+<a href="https://stats.bitsocial.net/?range=30d">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/network-dark.png">
+    <img src="docs/readme/network-light.png" width="100%" alt="The 30-day Bitsocial dashboard compares 5chan and Seedit posts, active users and community availability.">
+  </picture>
+</a>
+
+Select a board or community to see its uptime, peers and posts over time. The monitor checks each listed community and the services the apps depend on. You can explore the same data offline by restoring a public archive.
 
 ## Restore the public dashboard
 
@@ -66,6 +83,8 @@ including gaps within that day. Use `--data` with a new directory for an exact m
 
 ## What Lives Here
 
+This stack moved here with its history from the `stats/` directory of the [`bitsocial-web`](https://github.com/bitsocialnet/bitsocial-web) monorepo.
+
 ```text
 web/         Public stats dashboard (Vite + React) and its read-only API server
 monitor/     Network monitor feeding Prometheus, Grafana and the dashboard
@@ -119,8 +138,12 @@ Every push to `master` deploys to the VPS through [`.github/workflows/deploy-sta
 
 ## Contributing
 
+[![Commitizen friendly](https://img.shields.io/badge/commitizen-friendly-brightgreen.svg)](http://commitizen.github.io/cz-cli/)
+
 Agent and contributor workflow rules are in [`AGENTS.md`](./AGENTS.md). Use Conventional Commits (`corepack yarn commit` runs Commitizen).
 
 ## License
 
-[AGPL-3.0](./LICENSE).
+[![License](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](./LICENSE)
+
+[AGPL-3.0](./LICENSE). [Logo by Bitsocial](https://github.com/bitsocialnet/assets), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
