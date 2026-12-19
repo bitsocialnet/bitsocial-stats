@@ -24,11 +24,13 @@ const envHttpRouterUrls = process.env.HTTP_ROUTER_URLS
   ? process.env.HTTP_ROUTER_URLS.split(",").map((url) => url.trim())
   : [];
 const httpRouterUrls = [
-  "https://routing.lol",
-  "https://peers.pleb.bot",
-  "https://peers.plebpubsub.xyz",
-  "https://peers.forumindex.com",
-  ...envHttpRouterUrls,
+  ...new Set([
+    "https://peers.pleb.bot",
+    "https://routing.lol",
+    "https://routerofbitsocial.xyz",
+    "https://bsotracker.online",
+    ...envHttpRouterUrls,
+  ]),
 ];
 
 const architecture = arch();

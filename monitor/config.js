@@ -63,19 +63,13 @@ export default {
     // Gateways and pubsub providers are only used when pure P2P mode is turned off.
     ipfsGatewayUrls: [
       "https://ipfsgateway.xyz",
-      "https://gateway.plebpubsub.xyz",
-      "https://gateway.forumindex.com",
+      "https://gateway.routing.lol",
+      "https://gateway.routerofbitsocial.xyz",
     ],
-    pubsubProviderUrls: [
-      "https://pubsubprovider.xyz/api/v0",
-      "https://plebpubsub.xyz/api/v0",
-      "https://rannithepleb.com/api/v0",
-    ],
+    pubsubProviderUrls: ["https://pubsubprovider.xyz/api/v0", "https://pubsub.routing.lol/api/v0"],
     httpRouterUrls: [
       "https://peers.pleb.bot",
       "https://routing.lol",
-      "https://peers.forumindex.com",
-      "https://peers.plebpubsub.xyz",
       "https://routerofbitsocial.xyz",
       "https://bsotracker.online",
     ],
@@ -172,15 +166,18 @@ export default {
     ipfsGatewayUrls: [
       "https://ipfs.io",
       "https://ipfsgateway.xyz",
-      "https://gateway.plebpubsub.xyz",
-      "https://gateway.forumindex.com",
+      "https://gateway.routing.lol",
+      "https://gateway.routerofbitsocial.xyz",
     ],
-    pubsubKuboRpcClientsOptions: ["https://pubsubprovider.xyz/api/v0"],
+    pubsubKuboRpcClientsOptions: [
+      "https://pubsubprovider.xyz/api/v0",
+      "https://pubsub.routing.lol/api/v0",
+    ],
     httpRoutersOptions: [
-      "https://routing.lol",
       "https://peers.pleb.bot",
-      "https://peers.plebpubsub.xyz",
-      "https://peers.forumindex.com",
+      "https://routing.lol",
+      "https://routerofbitsocial.xyz",
+      "https://bsotracker.online",
     ],
   },
 };
