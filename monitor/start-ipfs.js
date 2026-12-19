@@ -21,7 +21,9 @@ const ipfsClientVersion = "0.32.1";
 
 // list of http routers to use
 const envHttpRouterUrls = process.env.HTTP_ROUTER_URLS
-  ? process.env.HTTP_ROUTER_URLS.split(",").map((url) => url.trim())
+  ? process.env.HTTP_ROUTER_URLS.split(",")
+      .map((url) => url.trim().replace(/\/+$/, ""))
+      .filter(Boolean)
   : [];
 const httpRouterUrls = [
   ...new Set([
